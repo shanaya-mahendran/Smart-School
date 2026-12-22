@@ -68,6 +68,27 @@ enum ScholarshipType {
   SPORTS
 }
 
+enum PeriodType {
+  LESSON
+  BREAK
+  ASSEMBLY
+  BLOCKED
+}
+
+enum RoomType {
+  CLASSROOM
+  LAB
+  COMPUTER
+  GROUND
+  OTHER
+}
+
+enum TimetableVersionStatus {
+  DRAFT
+  APPROVED
+  PUBLISHED
+}
+
 // ---------- CORE TABLES ----------
 
 // Base User for Authentication
@@ -137,6 +158,12 @@ model Staff {
   timetableSlots Timetable[]
   examsCreated   Exam[]
 
+  timetableAssignments TeacherAssignment[]
+  availability         TeacherAvailability[]
+  workload             TeacherWorkload?
+  combinedClasses      CombinedClass[]
+  lessons              Lesson[]
+
   @@index([staffId])
 }
 
@@ -157,6 +184,11 @@ model Class {
   feeStructures  FeeStructure[]
   modules        Module[]
   notices        Notice[]
+
+  subjectRequirements SubjectRequirement[]
+  teacherAssignments  TeacherAssignment[]
+  combinedClasses     CombinedClassClass[]
+  lessonClasses       LessonClass[]
 
   @@unique([name, academicYear])
   @@index([academicYear])
@@ -332,6 +364,11 @@ model Subject {
   createdAt  DateTime @default(now())
   modules    Module[]
 
+  requirements    SubjectRequirement[]
+  assignments     TeacherAssignment[]
+  combinedClasses CombinedClass[]
+  lessons         Lesson[]
+
   @@unique([name, gradeLevel])
 }
 
@@ -503,6 +540,183 @@ model AuditLog {
 
   @@index([entity])
   @@index([createdAt])
+}
+
+// ---------- TIMETABLE REDESIGN ----------
+
+model Room {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  type      RoomType @default(CLASSROOM)
+  capacity  Int?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  lessons   Lesson[]
+}
+
+model WeekConfig {
+  id            String             @id @default(cuid())
+  name          String
+  term          String
+  daysPerWeek   Int                @default(5)
+  periodsPerDay Int                @default(8)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  periods       Period[]
+  versions      TimetableVersion[]
+
+  @@unique([term, name])
+}
+
+model Period {
+  id           String     @id @default(cuid())
+  weekConfigId String
+  weekConfig   WeekConfig @relation(fields: [weekConfigId], references: [id], onDelete: Cascade)
+  dayIndex     Int
+  periodIndex  Int
+  startTime    String
+  endTime      String
+  type         PeriodType @default(LESSON)
+  label        String?
+
+  @@unique([weekConfigId, dayIndex, periodIndex])
+  @@index([weekConfigId])
+}
+
+model SubjectRequirement {
+  id               String    @id @default(cuid())
+  classId          String
+  class            Class     @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subjectId        String
+  subject          Subject   @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  periodsPerWeek   Int
+  doublePeriods    Int       @default(0)
+  preferredEarly   Boolean   @default(false)
+  requiredRoomType RoomType?
+
+  @@unique([classId, subjectId])
+  @@index([classId])
+}
+
+model CombinedClass {
+  id               String               @id @default(cuid())
+  name             String
+  subjectId        String
+  subject          Subject              @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  teacherId        String
+  teacher          Staff                @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  periodsPerWeek   Int
+  doublePeriods    Int                  @default(0)
+  requiredRoomType RoomType?
+  classes          CombinedClassClass[]
+  lessons          Lesson[]
+
+  @@index([subjectId])
+  @@index([teacherId])
+}
+
+model CombinedClassClass {
+  combinedClassId String
+  combinedClass   CombinedClass @relation(fields: [combinedClassId], references: [id], onDelete: Cascade)
+  classId         String
+  class           Class         @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@id([combinedClassId, classId])
+  @@index([classId])
+}
+
+model TeacherAssignment {
+  id        String  @id @default(cuid())
+  teacherId String
+  teacher   Staff   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  classId   String
+  class     Class   @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subjectId String
+  subject   Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@unique([teacherId, classId, subjectId])
+  @@index([teacherId])
+  @@index([classId])
+}
+
+model TeacherWorkload {
+  id                    String @id @default(cuid())
+  teacherId             String @unique
+  teacher               Staff  @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  maxPeriodsPerWeek     Int    @default(30)
+  maxConsecutivePeriods Int    @default(4)
+}
+
+model TeacherAvailability {
+  id          String  @id @default(cuid())
+  teacherId   String
+  teacher     Staff   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  dayIndex    Int
+  periodIndex Int
+  available   Boolean @default(false)
+
+  @@unique([teacherId, dayIndex, periodIndex])
+  @@index([teacherId])
+}
+
+model TimetableVersion {
+  id            String                 @id @default(cuid())
+  term          String
+  versionNumber Int
+  status        TimetableVersionStatus @default(DRAFT)
+  weekConfigId  String
+  weekConfig    WeekConfig             @relation(fields: [weekConfigId], references: [id])
+  label         String?
+  createdById   String?
+  approvedById  String?
+  approvedAt    DateTime?
+  publishedAt   DateTime?
+  lockVersion   Int                    @default(0)
+  snapshot      Json?
+  importIssues  Json?
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+  lessons       Lesson[]
+
+  @@unique([term, versionNumber])
+  @@index([status])
+}
+
+model Lesson {
+  id              String           @id @default(cuid())
+  versionId       String
+  version         TimetableVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  subjectId       String?
+  subject         Subject?         @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  teacherId       String
+  teacher         Staff            @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  roomId          String?
+  room            Room?            @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  dayIndex        Int
+  periodIndex     Int
+  length          Int              @default(1)
+  combinedClassId String?
+  combinedClass   CombinedClass?   @relation(fields: [combinedClassId], references: [id], onDelete: SetNull)
+  rawSubjectName  String?
+  rawStartTime    String?
+  rawEndTime      String?
+  unresolved      Boolean          @default(false)
+  classes         LessonClass[]
+  createdAt       DateTime         @default(now())
+
+  @@index([versionId, dayIndex, periodIndex])
+  @@index([versionId, teacherId])
+  @@index([versionId, roomId])
+}
+
+model LessonClass {
+  lessonId String
+  lesson   Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  classId  String
+  class    Class  @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@id([lessonId, classId])
+  @@index([classId])
 }
 
 model Setting {

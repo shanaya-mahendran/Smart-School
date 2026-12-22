@@ -36,7 +36,8 @@ test.describe("item 2: no first-student fallback", () => {
         await expect(page.getByText("Alice Johnson")).toHaveCount(0);
       }
       await page.goto(`${BASE_URL}/student/timetable`);
-      await expect(page.getByText("No class is linked to this student account yet. Please contact the school office.")).toBeVisible();
+      await expect(page).toHaveURL(/\/student$/);
+      await expect(page.getByText(STUDENT_EMPTY)).toBeVisible();
       await expect(page.getByText("Grade 6 - A Test")).toHaveCount(0);
     } finally {
       await testPrisma.user.deleteMany({ where: { id: user.id } });

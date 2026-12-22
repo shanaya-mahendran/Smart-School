@@ -9,7 +9,7 @@ import { bulkSaveGrades, getReportCardData } from "@/actions/grades";
 import { createExam, getExamWithGrades } from "@/actions/exams";
 import { createFeeStructure, deleteFeeStructure, getStudentInvoices } from "@/actions/fees";
 import { generateClassInvoices, recordPayment, flagOverdueInvoices } from "@/actions/invoices";
-import { createTimetableSlot, deleteTimetableSlot, getTeacherTimetable, getTimetableForClass } from "@/actions/timetable";
+import { ensureWeekConfig, saveRoom } from "@/actions/timetable";
 import { actAs, actAsNobody, cleanupClass, createClassFixture, prisma, uniqueSuffix } from "../helpers/db";
 import { IDS } from "../helpers/fixtures";
 
@@ -440,48 +440,23 @@ describe("attendance, student and staff records, exams, fees and timetable", () 
     }
   });
 
-  it("creates, updates and deletes timetable slots", async () => {
+  it("creates timetable week and room setup", async () => {
     await actAs("admin");
-    const { cls } = await createClassFixture("Timetable", []);
+    const term = `Term Setup ${uniqueSuffix()}`;
+    const roomName = `Test Room ${uniqueSuffix()}`;
     try {
-      const created = await createTimetableSlot({
-        classId: cls.id,
-        dayOfWeek: "WEDNESDAY",
-        startTime: "10:00",
-        endTime: "11:00",
-        subjectName: "Test Mathematics",
-        teacherId: IDS.staffTeacherA,
-      });
-      expect(created.success).toBe(true);
-      const slotId = (created.data as any).id;
+      const week = await ensureWeekConfig(term);
+      expect(week.success).toBe(true);
+      expect((week.data as any).daysPerWeek).toBe(5);
+      expect((week.data as any).periodsPerDay).toBe(8);
+      expect((week.data as any).periods).toHaveLength(40);
 
-      const updated = await createTimetableSlot({
-        classId: cls.id,
-        dayOfWeek: "WEDNESDAY",
-        startTime: "10:00",
-        endTime: "11:30",
-        subjectName: "Test Mathematics Updated",
-        teacherId: IDS.staffTeacherA,
-      });
-      expect(updated.success).toBe(true);
-      expect((updated.data as any).id).toBe(slotId);
-      expect((updated.data as any).subjectName).toBe("Test Mathematics Updated");
-
-      const forClass = await getTimetableForClass(cls.id);
-      expect(forClass.success).toBe(true);
-      expect(forClass.data).toHaveLength(1);
-      expect((forClass.data as any[])[0].endTime).toBe("11:30");
-
-      const forTeacher = await getTeacherTimetable(IDS.staffTeacherA);
-      expect(forTeacher.success).toBe(true);
-      expect((forTeacher.data as any[]).some((s) => s.id === slotId)).toBe(true);
-
-      const removed = await deleteTimetableSlot(slotId);
-      expect(removed.success).toBe(true);
-      expect((await getTimetableForClass(cls.id)).data).toEqual([]);
+      const room = await saveRoom({ name: roomName, type: "LAB" });
+      expect(room.success).toBe(true);
+      expect((room.data as any).type).toBe("LAB");
     } finally {
-      await prisma.timetable.deleteMany({ where: { classId: cls.id } });
-      await cleanupClass(cls.id);
+      await prisma.weekConfig.deleteMany({ where: { term } });
+      await prisma.room.deleteMany({ where: { name: roomName } });
     }
   });
 });

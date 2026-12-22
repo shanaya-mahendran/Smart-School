@@ -1,5 +1,6 @@
 import { PrismaClient, Role, Gender, DayOfWeek, ExamType, FeeType, InvoiceStatus, PaymentMethod } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { ensureDefaultWeekConfig } from "../lib/timetable/import";
 
 const prisma = new PrismaClient();
 
@@ -176,28 +177,9 @@ async function main() {
   });
   console.log("✅ Created Parent User: robert.johnson@ssms.edu (linked to Alice Johnson)");
 
-  // 6. Create Timetable Slots
-  await prisma.timetable.createMany({
-    data: [
-      {
-        classId: classA.id,
-        dayOfWeek: DayOfWeek.MONDAY,
-        startTime: "08:00 AM",
-        endTime: "08:45 AM",
-        subjectName: "Mathematics",
-        teacherId: staff1.id,
-      },
-      {
-        classId: classA.id,
-        dayOfWeek: DayOfWeek.MONDAY,
-        startTime: "09:00 AM",
-        endTime: "09:45 AM",
-        subjectName: "Physics",
-        teacherId: staff2.id,
-      },
-    ],
-  });
-  console.log("✅ Created Timetable Slots");
+  // 6. Create Timetable Week Setup (the new timetable uses published lessons)
+  await ensureDefaultWeekConfig(prisma, "Term 1 2027");
+  console.log("✅ Created default timetable week setup");
 
   // 7. Create Fee Structure & Invoices
   const feeStruct = await prisma.feeStructure.create({

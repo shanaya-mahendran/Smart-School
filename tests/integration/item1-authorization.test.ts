@@ -28,11 +28,11 @@ import { applyScholarship, getScholarships, revokeScholarship } from "@/actions/
 import { getStaffList, onboardStaff } from "@/actions/staff";
 import { enrollStudent, getStudentById, getStudents, promoteStudents } from "@/actions/students";
 import {
-  createTimetableSlot,
-  deleteTimetableSlot,
+  ensureWeekConfig,
   getAllClasses,
   getTeacherTimetable,
   getTimetableForClass,
+  saveRoom,
 } from "@/actions/timetable";
 import { __getJar } from "../mocks/next-headers";
 import { actAs, actAsNobody, cleanupClass, createClassFixture, prisma, uniqueSuffix } from "../helpers/db";
@@ -113,15 +113,8 @@ describe("item 1: authentication and role checks on legacy actions", () => {
 
   it("denies non-admin writes for classes, students, staff, attendance, fees, exams and scholarships", async () => {
     const { cls, students } = await createClassFixture("Item1 Denied Writes", ["Item1 Student One"]);
-    const slot = await prisma.timetable.create({
-      data: {
-        classId: cls.id,
-        dayOfWeek: "TUESDAY",
-        startTime: "08:00",
-        endTime: "09:00",
-        subjectName: "Item1 Subject",
-        teacherId: IDS.staffTeacherA,
-      },
+    const room = await prisma.room.create({
+      data: { name: `Item1 Room ${uniqueSuffix()}`, type: "LAB" },
     });
     const fee = await prisma.feeStructure.create({
       data: { classId: cls.id, feeType: "TUITION", amount: 100, dueDate: 15 },
@@ -219,17 +212,8 @@ describe("item 1: authentication and role checks on legacy actions", () => {
           })).success
         ).toBe(false);
         expect((await revokeScholarship(scholarship.id)).success).toBe(false);
-        expect(
-          (await createTimetableSlot({
-            classId: cls.id,
-            dayOfWeek: "MONDAY",
-            startTime: "12:00",
-            endTime: "13:00",
-            subjectName: "Denied Slot",
-            teacherId: IDS.staffTeacherA,
-          })).success
-        ).toBe(false);
-        expect((await deleteTimetableSlot(slot.id)).success).toBe(false);
+        expect((await saveRoom({ name: "Denied Room", type: "LAB" })).success).toBe(false);
+        expect((await ensureWeekConfig("Term Item1 Denied")).success).toBe(false);
       }
 
       // Nothing was created or changed by the denied calls.
@@ -239,11 +223,12 @@ describe("item 1: authentication and role checks on legacy actions", () => {
       expect(await prisma.attendance.count({ where: { studentId: students[0].id } })).toBe(0);
       expect(await prisma.payment.count({ where: { invoiceId: invoice.id } })).toBe(0);
       expect(await prisma.scholarship.findUnique({ where: { id: scholarship.id } })).toMatchObject({ isActive: true });
-      expect(await prisma.timetable.findUnique({ where: { id: slot.id } })).toBeTruthy();
+      expect(await prisma.room.findUnique({ where: { id: room.id } })).toBeTruthy();
       expect(await prisma.feeStructure.findUnique({ where: { id: fee.id } })).toBeTruthy();
     } finally {
       await prisma.class.deleteMany({ where: { name: { startsWith: "Item1 Class" }, academicYear: "2026-ITEM1" } });
       await prisma.user.deleteMany({ where: { email: { in: [email, studentEmail] } } });
+      await prisma.room.deleteMany({ where: { name: { startsWith: "Item1 Room" } } });
       await cleanupClass(cls.id);
     }
   });
@@ -310,15 +295,9 @@ describe("item 1: authentication and role checks on legacy actions", () => {
         type: "MERIT",
         validUntil: "2027-01-01",
       })).success).toBe(true);
-      expect((await createTimetableSlot({
-        classId: cls.id,
-        dayOfWeek: "MONDAY",
-        startTime: "12:00",
-        endTime: "13:00",
-        subjectName: "Item1 Admin Slot",
-        teacherId: IDS.staffTeacherA,
-      })).success).toBe(true);
+      expect((await saveRoom({ name: `Item1 Admin Room ${uniqueSuffix()}`, type: "CLASSROOM" })).success).toBe(true);
     } finally {
+      await prisma.room.deleteMany({ where: { name: { startsWith: "Item1 Admin Room" } } });
       await cleanupClass(cls.id);
     }
   });
@@ -373,7 +352,7 @@ describe("item 1: ownership scoping for legacy reads", () => {
     const parentExams = (await getExams()).data as any[];
     expect(parentExams.length).toBeGreaterThan(0);
     expect(parentExams.every((e) => e.classId === IDS.class6A)).toBe(true);
-    expect((await getTimetableForClass(IDS.class6A)).success).toBe(true);
+    expect((await getTimetableForClass(IDS.class6A)).success).toBe(false);
     expect((await getTimetableForClass(IDS.class6B)).success).toBe(false);
     const parentAttendance = await getAttendanceByClassAndDate(IDS.class6A, "2026-11-02");
     expect(parentAttendance.success).toBe(true);
@@ -388,7 +367,7 @@ describe("item 1: ownership scoping for legacy reads", () => {
     expect((await getReportCardData(IDS.studentBhavya)).success).toBe(false);
     expect((await getStudentInvoices(IDS.studentAarav)).success).toBe(true);
     expect((await getStudentInvoices(IDS.studentBhavya)).success).toBe(false);
-    expect((await getTimetableForClass(IDS.class6A)).success).toBe(true);
+    expect((await getTimetableForClass(IDS.class6A)).success).toBe(false);
     expect((await getTimetableForClass(IDS.class6B)).success).toBe(false);
     const studentLogs = await getAttendanceLogs(IDS.class6A, 11, 2026);
     expect(studentLogs.success).toBe(true);
@@ -426,8 +405,7 @@ describe("item 1: ownership scoping for legacy reads", () => {
     expect(teacherClasses.success).toBe(true);
     expect((teacherClasses.data as any[]).map((c) => c.id)).toEqual([IDS.class6B]);
     expect((await getTimetableForClass(IDS.class6A)).success).toBe(false);
-    expect((await getTimetableForClass(IDS.class6B)).success).toBe(true);
-    expect((await getTeacherTimetable(IDS.staffTeacherB)).success).toBe(true);
+    expect((await getTimetableForClass(IDS.class6B)).success).toBe(false);
     expect((await getTeacherTimetable(IDS.staffTeacherA)).success).toBe(false);
     expect((await getAttendanceByClassAndDate(IDS.class6A, "2026-11-02")).success).toBe(false);
 

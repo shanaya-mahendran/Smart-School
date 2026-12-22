@@ -13,7 +13,7 @@ const now = new Date("2026-11-10T08:00:00.000Z");
 
 async function main() {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "AssessmentConflict","AssessmentEntry","ActivityOutcome","ModuleResult","SupportNote","Notice","AuditLog","Setting","LearningOutcome","Activity","Module","Subject","ParentChild","Grade","Exam","Timetable","FeeStructure","Invoice","Payment","Scholarship","Attendance","Student","Staff","Class","User" RESTART IDENTITY CASCADE'
+    'TRUNCATE TABLE "LessonClass","Lesson","TimetableVersion","TeacherAvailability","TeacherWorkload","TeacherAssignment","CombinedClassClass","CombinedClass","SubjectRequirement","Period","WeekConfig","Room","AssessmentConflict","AssessmentEntry","ActivityOutcome","ModuleResult","SupportNote","Notice","AuditLog","Setting","LearningOutcome","Activity","Module","Subject","ParentChild","Grade","Exam","Timetable","FeeStructure","Invoice","Payment","Scholarship","Attendance","Student","Staff","Class","User" RESTART IDENTITY CASCADE'
   );
 
   await prisma.user.createMany({
