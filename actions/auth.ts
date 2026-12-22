@@ -5,9 +5,19 @@ import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { SESSION_COOKIE, signSession, verifySession, type SessionRole } from "@/lib/session";
 
+const MAX_FAILED_ATTEMPTS = 5;
+const LOCKOUT_MS = 15 * 60 * 1000;
+const failedAttempts = new Map<string, { count: number; lockUntil: number }>();
+
 export async function loginUser(email: string, password: string) {
   try {
     const normalizedEmail = email.trim().toLowerCase();
+    const now = Date.now();
+    const state = failedAttempts.get(normalizedEmail);
+    if (state && state.lockUntil > now) {
+      return { success: false, error: "Too many failed login attempts. Try again later." };
+    }
+
     const user = await prisma.user.findUnique({
       where: { email: normalizedEmail },
       include: {
@@ -17,17 +27,22 @@ export async function loginUser(email: string, password: string) {
     });
 
     if (!user) {
-      return { success: false, error: "No user found with this email address." };
+      recordFailedAttempt(normalizedEmail, now);
+      return { success: false, error: "Invalid email or password." };
     }
 
     if (!user.password) {
-      return { success: false, error: "This account has no password set. Contact the administrator." };
+      recordFailedAttempt(normalizedEmail, now);
+      return { success: false, error: "Invalid email or password." };
     }
 
     const isValid = await bcrypt.compare(password, user.password);
     if (!isValid) {
-      return { success: false, error: "Incorrect password. Please try again." };
+      recordFailedAttempt(normalizedEmail, now);
+      return { success: false, error: "Invalid email or password." };
     }
+
+    failedAttempts.delete(normalizedEmail);
 
     const sessionUser = {
       id: user.id,
@@ -50,9 +65,16 @@ export async function loginUser(email: string, password: string) {
     });
 
     return { success: true, user: sessionUser };
-  } catch (error: any) {
-    return { success: false, error: error.message || "Failed to log in." };
+  } catch (error) {
+    return { success: false, error: "Failed to log in." };
   }
+}
+
+function recordFailedAttempt(email: string, now: number) {
+  const current = failedAttempts.get(email) || { count: 0, lockUntil: 0 };
+  const count = current.count + 1;
+  const lockUntil = count >= MAX_FAILED_ATTEMPTS ? now + LOCKOUT_MS : 0;
+  failedAttempts.set(email, { count, lockUntil });
 }
 
 export async function logoutUser() {
@@ -65,8 +87,8 @@ export async function logoutUser() {
       secure: process.env.NODE_ENV === "production",
     });
     return { success: true };
-  } catch (error: any) {
-    return { success: false, error: error.message };
+  } catch (error) {
+    return { success: false, error: "Failed to log out." };
   }
 }
 

@@ -4,7 +4,6 @@ import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { GraduationCap, FileText, Download, Loader2, Award, ClipboardList, DollarSign } from "lucide-react";
 import { getLoggedInUserProfile } from "@/actions/auth";
-import { getStudents } from "@/actions/students";
 import { getReportCardData } from "@/actions/grades";
 import { PDFDownloadButton } from "@/components/pdf/PDFDownloadButton";
 import { ReportCardDocument } from "@/components/pdf/ReportCardDocument";
@@ -13,26 +12,17 @@ import { formatCurrency } from "@/lib/utils";
 export default function StudentPortalPage() {
   const [student, setStudent] = useState<any>(null);
   const [reportData, setReportData] = useState<any>(null);
+  const [noStudent, setNoStudent] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     getLoggedInUserProfile().then(async (user) => {
-      let targetStudentId = "";
       if (user && user.role === "STUDENT" && user.studentProfile) {
         setStudent({ ...user.studentProfile, user });
-        targetStudentId = user.studentProfile.id;
-      } else {
-        const res = await getStudents();
-        if (res.success && (res.data as any).length > 0) {
-          const s = (res.data as any)[0];
-          setStudent(s);
-          targetStudentId = s.id;
-        }
-      }
-
-      if (targetStudentId) {
-        const rRes = await getReportCardData(targetStudentId);
+        const rRes = await getReportCardData(user.studentProfile.id);
         if (rRes.success) setReportData(rRes.data);
+      } else {
+        setNoStudent(true);
       }
       setLoading(false);
     });
@@ -42,6 +32,21 @@ export default function StudentPortalPage() {
     return (
       <div className="flex items-center justify-center h-64 text-slate-400">
         <Loader2 className="w-7 h-7 animate-spin text-indigo-400 mr-2" /> Loading student portal...
+      </div>
+    );
+  }
+
+  if (noStudent) {
+    return (
+      <div className="space-y-6">
+        <div className="bg-gradient-to-r from-indigo-950/60 via-slate-900 to-purple-950/60 p-6 rounded-2xl border border-indigo-500/20 shadow-xl">
+          <h1 className="text-2xl font-extrabold text-white flex items-center gap-2">
+            Welcome, Student! <GraduationCap className="w-6 h-6 text-indigo-400" />
+          </h1>
+        </div>
+        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-12 text-center text-slate-400 text-sm">
+          No student record is linked to this account yet. Please contact the school office.
+        </div>
       </div>
     );
   }

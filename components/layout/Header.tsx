@@ -1,28 +1,90 @@
 "use client";
 
-import React from "react";
-import { Search, Bell, Shield, User } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Search, Bell, Shield, User, Menu, Sun, Moon, Monitor } from "lucide-react";
 
 interface HeaderProps {
   userRole?: string;
   userName?: string;
+  onMenuClick?: () => void;
 }
 
-export function Header({ userRole = "ADMIN", userName = "Principal Admin" }: HeaderProps) {
+export function Header({ userRole = "ADMIN", userName = "Principal Admin", onMenuClick }: HeaderProps) {
+  const [theme, setTheme] = useState<"light" | "dark" | "system">("system");
+
+  useEffect(() => {
+    const saved = (localStorage.getItem("theme") as "light" | "dark" | "system") || "system";
+    setTheme(saved);
+  }, []);
+
+  const applyTheme = (next: "light" | "dark" | "system") => {
+    const root = document.documentElement;
+    root.classList.remove("light", "dark");
+    if (next === "system") {
+      const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      root.classList.add(dark ? "dark" : "light");
+    } else {
+      root.classList.add(next);
+    }
+  };
+
+  const changeTheme = (next: "light" | "dark" | "system") => {
+    setTheme(next);
+    localStorage.setItem("theme", next);
+    applyTheme(next);
+  };
+
   return (
     <header className="h-16 bg-slate-900/80 border-b border-slate-800 px-6 flex items-center justify-between backdrop-blur-md sticky top-0 z-30">
-      {/* Search Bar */}
-      <div className="relative w-72">
-        <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-        <input
-          type="text"
-          placeholder="Search students, staff, invoices..."
-          className="w-full bg-slate-950/80 border border-slate-800 rounded-xl pl-9 pr-4 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
-        />
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={onMenuClick}
+          className="md:hidden p-2 rounded-xl bg-slate-800/60 hover:bg-slate-800 text-slate-300 transition-colors"
+          aria-label="Open menu"
+        >
+          <Menu className="w-4 h-4" />
+        </button>
+        {/* Search Bar */}
+        <div className="relative w-72 hidden sm:block">
+          <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            placeholder="Search students, staff, invoices..."
+            className="w-full bg-slate-950/80 border border-slate-800 rounded-xl pl-9 pr-4 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
+          />
+        </div>
       </div>
 
       {/* User Controls */}
       <div className="flex items-center gap-4">
+        <div className="flex items-center gap-1 bg-slate-800/60 rounded-xl p-1">
+          <button
+            type="button"
+            onClick={() => changeTheme("light")}
+            className={`p-1.5 rounded-lg transition-colors ${theme === "light" ? "bg-indigo-600 text-white" : "text-slate-400 hover:text-slate-200"}`}
+            aria-label="Light theme"
+          >
+            <Sun className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => changeTheme("dark")}
+            className={`p-1.5 rounded-lg transition-colors ${theme === "dark" ? "bg-indigo-600 text-white" : "text-slate-400 hover:text-slate-200"}`}
+            aria-label="Dark theme"
+          >
+            <Moon className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => changeTheme("system")}
+            className={`p-1.5 rounded-lg transition-colors ${theme === "system" ? "bg-indigo-600 text-white" : "text-slate-400 hover:text-slate-200"}`}
+            aria-label="System theme"
+          >
+            <Monitor className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
         {/* Notification Bell */}
         <button
           className="relative p-2 rounded-xl bg-slate-800/60 hover:bg-slate-800 text-slate-300 transition-colors"

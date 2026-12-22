@@ -84,8 +84,8 @@ describe("session token signing and verification", () => {
     await expect(signSession(user)).rejects.toThrow(/AUTH_SECRET is missing or too short/);
   });
 
-  it("works in production with a 16+ character secret", async () => {
-    setEnv({ NODE_ENV: "production", AUTH_SECRET: "sixteen-chars-ok" });
+  it("works in production with a 32+ character secret", async () => {
+    setEnv({ NODE_ENV: "production", AUTH_SECRET: "thirty-two-character-secret-value!" });
     const { token } = await signSession(user);
     expect(await verifySession(token)).toMatchObject(user);
   });

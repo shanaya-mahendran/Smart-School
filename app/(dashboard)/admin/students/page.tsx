@@ -263,7 +263,7 @@ export default function StudentsDirectoryPage() {
                     placeholder="alice.johnson@ssms.edu" className={inputCls} />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Password (default: Student123!)</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Password (required, min 8 characters)</label>
                   <input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })}
                     placeholder="Leave blank for default" className={inputCls} />
                 </div>

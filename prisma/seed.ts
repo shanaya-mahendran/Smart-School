@@ -22,7 +22,8 @@ async function main() {
   await prisma.user.deleteMany();
 
   // 2. Create Admin User
-  const adminPassword = await bcrypt.hash("Admin123!", 10);
+  const adminPassword = await bcrypt.hash(process.env.SEED_ADMIN_PASSWORD || "", 10);
+  if (!process.env.SEED_ADMIN_PASSWORD) throw new Error("SEED_ADMIN_PASSWORD is required");
   const adminUser = await prisma.user.create({
     data: {
       name: "Principal Admin",
@@ -34,7 +35,8 @@ async function main() {
   console.log("✅ Created Admin User: admin@ssms.edu");
 
   // 3. Create Teachers (Staff)
-  const teacherPassword = await bcrypt.hash("Teacher123!", 10);
+  const teacherPassword = await bcrypt.hash(process.env.SEED_TEACHER_PASSWORD || "", 10);
+  if (!process.env.SEED_TEACHER_PASSWORD) throw new Error("SEED_TEACHER_PASSWORD is required");
 
   const teacher1User = await prisma.user.create({
     data: {
@@ -104,7 +106,8 @@ async function main() {
   console.log("✅ Created Classes Grade 10-A and Grade 10-B");
 
   // 5. Create Students
-  const studentPassword = await bcrypt.hash("Student123!", 10);
+  const studentPassword = await bcrypt.hash(process.env.SEED_STUDENT_PASSWORD || "", 10);
+  if (!process.env.SEED_STUDENT_PASSWORD) throw new Error("SEED_STUDENT_PASSWORD is required");
 
   const aliceUser = await prisma.user.create({
     data: {
@@ -153,7 +156,8 @@ async function main() {
   console.log("✅ Created Students: Alice Johnson & Bob Smith");
 
   // 5b. Create Parent User linked to Alice Johnson
-  const parentPassword = await bcrypt.hash("Parent123!", 10);
+  const parentPassword = await bcrypt.hash(process.env.SEED_PARENT_PASSWORD || "", 10);
+  if (!process.env.SEED_PARENT_PASSWORD) throw new Error("SEED_PARENT_PASSWORD is required");
   const parentUser = await prisma.user.create({
     data: {
       name: "Robert Johnson",

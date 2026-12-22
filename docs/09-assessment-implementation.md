@@ -30,10 +30,10 @@ This document maps the Project Proposal to the code in this repository. It says 
 ## 2. How to try it
 
 1. Seed the database: `npm run db:seed`. This creates a Grade 10-A Mathematics module "Numbers and Algebra" with two students, scores, a support note and a notice.
-2. Sign in as a teacher (`alan.turing@ssms.edu` / `Teacher123!`), open **Module Assessment**, open the module and click **Score** on an activity. If you turn off the network in the browser and save, the entries wait in the offline queue and sync when the network returns.
+2. Sign in as a teacher account created during setup, open **Module Assessment**, open the module and click **Score** on an activity. If you turn off the network in the browser and save, the entries wait in the offline queue and sync when the network returns.
 3. Open **Results & flags**, click **Calculate provisional grades**, then **Submit for moderation**.
-4. Sign in as admin (`admin@ssms.edu` / `Admin123!`), open **Module Assessment**, click **Approve**, then **Release**.
-5. Sign in as the student (`alice.johnson@ssms.edu` / `Student123!`) or parent (`robert.johnson@ssms.edu` / `Parent123!`) and open **My Progress** / **Child Progress** and **Notices**.
+4. Sign in as an administrator account created during setup, open **Module Assessment**, click **Approve**, then **Release**.
+5. Sign in as a student or parent account created during setup and open **My Progress** / **Child Progress** and **Notices**.
 
 ## 3. Open items (need decisions or more work)
 

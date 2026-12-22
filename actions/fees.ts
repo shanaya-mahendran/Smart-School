@@ -2,6 +2,13 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import {
+  NO_PERMISSION,
+  canAccessStudentFinance,
+  fail,
+  requireActor,
+  requireAdmin,
+} from "@/lib/authz";
 
 export async function createFeeStructure(data: {
   classId: string;
@@ -10,6 +17,7 @@ export async function createFeeStructure(data: {
   dueDate?: number;
 }) {
   try {
+    await requireAdmin();
     const fee = await prisma.feeStructure.create({
       data: {
         classId: data.classId,
@@ -21,12 +29,13 @@ export async function createFeeStructure(data: {
     revalidatePath("/admin/fee-structure");
     return { success: true, message: "Fee component added.", data: fee };
   } catch (error: any) {
-    return { success: false, error: error.message || "Failed to create fee structure." };
+    return fail(error);
   }
 }
 
 export async function getFeeStructures(classId?: string) {
   try {
+    await requireAdmin();
     const fees = await prisma.feeStructure.findMany({
       where: classId ? { classId } : undefined,
       include: { class: true },
@@ -34,22 +43,24 @@ export async function getFeeStructures(classId?: string) {
     });
     return { success: true, data: fees };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    return fail(error);
   }
 }
 
 export async function deleteFeeStructure(id: string) {
   try {
+    await requireAdmin();
     await prisma.feeStructure.delete({ where: { id } });
     revalidatePath("/admin/fee-structure");
     return { success: true };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    return fail(error);
   }
 }
 
 export async function getInvoices(status?: string, classId?: string) {
   try {
+    await requireAdmin();
     const invoices = await prisma.invoice.findMany({
       where: {
         ...(status && status !== "ALL" ? { status: status as any } : {}),
@@ -69,12 +80,15 @@ export async function getInvoices(status?: string, classId?: string) {
     });
     return { success: true, data: invoices };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    return fail(error);
   }
 }
 
 export async function getStudentInvoices(studentId: string) {
   try {
+    const actor = await requireActor();
+    const allowed = await canAccessStudentFinance(actor, studentId);
+    if (!allowed) throw new Error(NO_PERMISSION);
     const invoices = await prisma.invoice.findMany({
       where: { studentId },
       include: { payments: true, feeStructure: true },
@@ -82,6 +96,6 @@ export async function getStudentInvoices(studentId: string) {
     });
     return { success: true, data: invoices };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    return fail(error);
   }
 }

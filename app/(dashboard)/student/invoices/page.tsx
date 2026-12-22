@@ -4,28 +4,20 @@ import React, { useState, useEffect } from "react";
 import { DollarSign, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { getLoggedInUserProfile } from "@/actions/auth";
 import { getStudentInvoices } from "@/actions/fees";
-import { getStudents } from "@/actions/students";
 import { formatCurrency } from "@/lib/utils";
 
 export default function StudentInvoicesPage() {
   const [invoices, setInvoices] = useState<any[]>([]);
+  const [noStudent, setNoStudent] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     getLoggedInUserProfile().then(async (user) => {
-      let targetStudentId = "";
       if (user && user.role === "STUDENT" && user.studentProfile) {
-        targetStudentId = user.studentProfile.id;
-      } else {
-        const res = await getStudents();
-        if (res.success && (res.data as any).length > 0) {
-          targetStudentId = (res.data as any)[0].id;
-        }
-      }
-
-      if (targetStudentId) {
-        const invRes = await getStudentInvoices(targetStudentId);
+        const invRes = await getStudentInvoices(user.studentProfile.id);
         if (invRes.success) setInvoices(invRes.data as any);
+      } else {
+        setNoStudent(true);
       }
       setLoading(false);
     });
@@ -47,6 +39,8 @@ export default function StudentInvoicesPage() {
           <div className="flex items-center justify-center py-16 text-slate-400">
             <Loader2 className="w-6 h-6 animate-spin mr-2 text-indigo-400" /> Loading fee invoices...
           </div>
+        ) : noStudent ? (
+          <div className="text-center py-16 text-slate-400">No student record is linked to this account yet. Please contact the school office.</div>
         ) : invoices.length === 0 ? (
           <div className="text-center py-16 text-slate-400">No invoices generated yet.</div>
         ) : (

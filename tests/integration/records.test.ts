@@ -23,6 +23,7 @@ describe("attendance, student and staff records, exams, fees and timetable", () 
   });
 
   it("marks, updates and reads attendance for a class", async () => {
+    await actAs("admin");
     const { cls, students } = await createClassFixture("Attendance", ["Attendance One", "Attendance Two"]);
     try {
       const [s1, s2] = students;
@@ -74,6 +75,7 @@ describe("attendance, student and staff records, exams, fees and timetable", () 
   });
 
   it("rejects invalid attendance input", async () => {
+    await actAs("admin");
     const { cls, students } = await createClassFixture("BadAttendance", ["Bad Attendance One"]);
     try {
       const [s1] = students;
@@ -104,6 +106,7 @@ describe("attendance, student and staff records, exams, fees and timetable", () 
   });
 
   it("enrolls a student atomically, hashes the password, rejects duplicates and invalid input", async () => {
+    await actAs("admin");
     const { cls } = await createClassFixture("Enroll", []);
     const email = `enrolled-${uniqueSuffix()}@testschool.example`;
     try {
@@ -154,6 +157,7 @@ describe("attendance, student and staff records, exams, fees and timetable", () 
   });
 
   it("returns validation errors for invalid enrollment input", async () => {
+    await actAs("admin");
     const invalidCases = [
       { email: "bad-email" },
       { name: "A" },
@@ -183,6 +187,7 @@ describe("attendance, student and staff records, exams, fees and timetable", () 
   });
 
   it("promotes active students between classes and rejects invalid promotions", async () => {
+    await actAs("admin");
     const from = await createClassFixture("PromoteFrom", ["Promotion One", "Promotion Two"]);
     const to = await createClassFixture("PromoteTo", []);
     try {
@@ -206,6 +211,7 @@ describe("attendance, student and staff records, exams, fees and timetable", () 
   });
 
   it("onboards staff with hashed password, validates role and rejects duplicates", async () => {
+    await actAs("admin");
     const email = `staff-${uniqueSuffix()}@testschool.example`;
     try {
       const password = "StaffPass!234";
@@ -227,6 +233,7 @@ describe("attendance, student and staff records, exams, fees and timetable", () 
       const duplicate = await onboardStaff({
         name: "Duplicate Staff",
         email,
+        password: "DuplicatePass!234",
         department: "Test Science",
         designation: "Test Teacher",
         dateOfJoining: "2024-02-01",
@@ -238,6 +245,7 @@ describe("attendance, student and staff records, exams, fees and timetable", () 
       const badRole = await onboardStaff({
         name: "Invalid Role Staff",
         email: `invalid-role-${uniqueSuffix()}@testschool.example`,
+        password: "BadRolePass!234",
         department: "Test Science",
         designation: "Test Teacher",
         dateOfJoining: "2024-02-01",
@@ -248,6 +256,7 @@ describe("attendance, student and staff records, exams, fees and timetable", () 
       const missingDept = await onboardStaff({
         name: "Missing Dept Staff",
         email: `missing-dept-${uniqueSuffix()}@testschool.example`,
+        password: "MissingDeptPass!234",
         department: "",
         designation: "Test Teacher",
         dateOfJoining: "2024-02-01",
@@ -265,6 +274,7 @@ describe("attendance, student and staff records, exams, fees and timetable", () 
   });
 
   it("creates and deletes classes and validates subject creation", async () => {
+    await actAs("admin");
     const name = `Test Class Crud ${uniqueSuffix()}`;
     const created = await createClass({ name, academicYear: "2026-CRUD", roomNumber: "R-1", capacity: 30 });
     try {
@@ -304,6 +314,7 @@ describe("attendance, student and staff records, exams, fees and timetable", () 
   });
 
   it("saves exam grades and builds the report card data with GPA and attendance", async () => {
+    await actAs("admin");
     const { cls, students } = await createClassFixture("Exams", ["Exam Student One", "Exam Student Two"]);
     try {
       const [s1, s2] = students;
@@ -362,6 +373,7 @@ describe("attendance, student and staff records, exams, fees and timetable", () 
   });
 
   it("creates fee structures, generates invoices with scholarship discount, records payments and flags overdue", async () => {
+    await actAs("admin");
     const { cls, students } = await createClassFixture("Fees", ["Fee Student One", "Fee Student Two"]);
     try {
       const [s1, s2] = students;
@@ -429,6 +441,7 @@ describe("attendance, student and staff records, exams, fees and timetable", () 
   });
 
   it("creates, updates and deletes timetable slots", async () => {
+    await actAs("admin");
     const { cls } = await createClassFixture("Timetable", []);
     try {
       const created = await createTimetableSlot({

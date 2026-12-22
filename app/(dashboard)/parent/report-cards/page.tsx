@@ -3,30 +3,22 @@
 import React, { useState, useEffect } from "react";
 import { FileText, Download, Loader2 } from "lucide-react";
 import { getLoggedInUserProfile } from "@/actions/auth";
-import { getStudents } from "@/actions/students";
 import { getReportCardData } from "@/actions/grades";
 import { PDFDownloadButton } from "@/components/pdf/PDFDownloadButton";
 import { ReportCardDocument } from "@/components/pdf/ReportCardDocument";
 
 export default function ParentReportCardsPage() {
   const [reportData, setReportData] = useState<any>(null);
+  const [noChild, setNoChild] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     getLoggedInUserProfile().then(async (user) => {
-      let targetChildId = "";
       if (user && user.role === "PARENT" && user.parentChildren?.length > 0) {
-        targetChildId = user.parentChildren[0].student.id;
-      } else {
-        const res = await getStudents();
-        if (res.success && (res.data as any).length > 0) {
-          targetChildId = (res.data as any)[0].id;
-        }
-      }
-
-      if (targetChildId) {
-        const rRes = await getReportCardData(targetChildId);
+        const rRes = await getReportCardData(user.parentChildren[0].student.id);
         if (rRes.success) setReportData(rRes.data);
+      } else {
+        setNoChild(true);
       }
       setLoading(false);
     });
@@ -72,6 +64,8 @@ export default function ParentReportCardsPage() {
           <div className="flex items-center justify-center py-16 text-slate-400">
             <Loader2 className="w-6 h-6 animate-spin mr-2 text-purple-400" /> Compiling report card...
           </div>
+        ) : noChild ? (
+          <div className="text-center py-16 text-slate-400">No child is linked to this parent account yet. Please contact the school office.</div>
         ) : !reportData ? (
           <div className="text-center py-16 text-slate-400">No report card available.</div>
         ) : (

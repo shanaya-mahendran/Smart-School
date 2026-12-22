@@ -4,21 +4,25 @@ import { prisma } from "@/lib/prisma";
 import { enrollStudentSchema, promoteStudentsSchema } from "@/lib/validations";
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
+import {
+  NO_PERMISSION,
+  canAccessStudent,
+  fail,
+  getAccessibleClassIds,
+  requireActor,
+  requireAdmin,
+  requireStaff,
+} from "@/lib/authz";
 
-/**
- * Deliverable 5b: Grade Promotion Server Action
- * Promotes all active students from a source class to a target class in bulk.
- */
 export async function promoteStudents(fromClassId: string, toClassId: string) {
   try {
-    // 1. Validate inputs
+    await requireAdmin();
     const validated = promoteStudentsSchema.parse({ fromClassId, toClassId });
 
     if (validated.fromClassId === validated.toClassId) {
       return { success: false, error: "Source and target classes must be different." };
     }
 
-    // 2. Ensure both classes exist
     const [fromClass, toClass] = await Promise.all([
       prisma.class.findUnique({ where: { id: validated.fromClassId } }),
       prisma.class.findUnique({ where: { id: validated.toClassId } }),
@@ -28,9 +32,7 @@ export async function promoteStudents(fromClassId: string, toClassId: string) {
       return { success: false, error: "One or both specified classes do not exist." };
     }
 
-    // 3. Perform bulk promotion inside a transaction
     const result = await prisma.$transaction(async (tx: any) => {
-      // Find count of active students to be promoted
       const studentCount = await tx.student.count({
         where: { classId: validated.fromClassId, isActive: true },
       });
@@ -39,7 +41,6 @@ export async function promoteStudents(fromClassId: string, toClassId: string) {
         throw new Error(`No active students found in ${fromClass.name}.`);
       }
 
-      // Update all students to new classId
       const updateResult = await tx.student.updateMany({
         where: { classId: validated.fromClassId, isActive: true },
         data: { classId: validated.toClassId },
@@ -61,27 +62,18 @@ export async function promoteStudents(fromClassId: string, toClassId: string) {
       data: result,
     };
   } catch (error: any) {
-    console.error("Grade Promotion Error:", error);
-    return {
-      success: false,
-      error: error.message || "Failed to promote students.",
-    };
+    return fail(error);
   }
 }
 
-/**
- * Enroll Student Server Action
- * Creates User and linked Student record atomically inside a Prisma transaction.
- */
 export async function enrollStudent(formData: any) {
   try {
+    await requireAdmin();
     const validated = enrollStudentSchema.parse(formData);
 
-    // Hash password or default to Admin123!
-    const hashedPassword = await bcrypt.hash(validated.password || "Admin123!", 10);
+    const hashedPassword = await bcrypt.hash(validated.password, 10);
 
     const result = await prisma.$transaction(async (tx: any) => {
-      // Check if email already registered
       const existingUser = await tx.user.findUnique({
         where: { email: validated.email },
       });
@@ -90,7 +82,6 @@ export async function enrollStudent(formData: any) {
         throw new Error("A user with this email address already exists.");
       }
 
-      // Create Base User
       const user = await tx.user.create({
         data: {
           name: validated.name,
@@ -100,7 +91,6 @@ export async function enrollStudent(formData: any) {
         },
       });
 
-      // Create Student Profile
       const student = await tx.student.create({
         data: {
           userId: user.id,
@@ -129,34 +119,36 @@ export async function enrollStudent(formData: any) {
       data: result,
     };
   } catch (error: any) {
-    console.error("Enrollment Error:", error);
-    return {
-      success: false,
-      error: error.message || "Failed to enroll student.",
-    };
+    return fail(error);
   }
 }
 
-/**
- * Get all students with filtering & pagination
- */
 export async function getStudents(query?: string, classId?: string) {
   try {
+    const actor = await requireStaff();
+    const accessible = await getAccessibleClassIds(actor);
+    if (classId && accessible !== null && !accessible.includes(classId)) {
+      throw new Error(NO_PERMISSION);
+    }
+
+    const where: any = {
+      isActive: true,
+      ...(classId && classId !== "all" ? { classId } : {}),
+      ...(accessible !== null ? { classId: classId && classId !== "all" ? classId : { in: accessible } } : {}),
+      ...(query
+        ? {
+            user: {
+              OR: [
+                { name: { contains: query, mode: "insensitive" } },
+                { email: { contains: query, mode: "insensitive" } },
+              ],
+            },
+          }
+        : {}),
+    };
+
     const students = await prisma.student.findMany({
-      where: {
-        isActive: true,
-        ...(classId && classId !== "all" ? { classId } : {}),
-        ...(query
-          ? {
-              user: {
-                OR: [
-                  { name: { contains: query, mode: "insensitive" } },
-                  { email: { contains: query, mode: "insensitive" } },
-                ],
-              },
-            }
-          : {}),
-      },
+      where,
       include: {
         user: true,
         class: true,
@@ -166,12 +158,13 @@ export async function getStudents(query?: string, classId?: string) {
 
     return { success: true, data: students };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    return fail(error);
   }
 }
 
 export async function getStudentById(id: string) {
   try {
+    const actor = await requireActor();
     const student = await prisma.student.findUnique({
       where: { id },
       include: {
@@ -184,8 +177,10 @@ export async function getStudentById(id: string) {
       },
     });
     if (!student) return { success: false, error: "Student not found." };
+    const allowed = await canAccessStudent(actor, id);
+    if (!allowed) throw new Error(NO_PERMISSION);
     return { success: true, data: student };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    return fail(error);
   }
 }

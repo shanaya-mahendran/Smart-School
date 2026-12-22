@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { signInAs, signOutTest } from "./session";
-import { FIXTURE_USERS } from "./fixtures";
+import { FIXTURE_USERS, IDS } from "./fixtures";
 
 export { prisma };
 
@@ -19,7 +19,8 @@ export function uniqueSuffix() {
 /** Creates an isolated class with one or more invented students for a test. */
 export async function createClassFixture(
   label: string,
-  studentNames: string[] = ["Fixture Student One", "Fixture Student Two"]
+  studentNames: string[] = ["Fixture Student One", "Fixture Student Two"],
+  opts: { classTeacherId?: string | null } = {}
 ) {
   const suffix = uniqueSuffix();
   const cls = await prisma.class.create({
@@ -27,9 +28,10 @@ export async function createClassFixture(
       name: `Test Class ${label} ${suffix}`,
       academicYear: "2026-TEST-ISOLATED",
       capacity: 20,
+      classTeacherId: opts.classTeacherId === undefined ? null : opts.classTeacherId,
     },
   });
-  const students = [];
+  const students: any[] = [];
   for (let i = 0; i < studentNames.length; i++) {
     const user = await prisma.user.create({
       data: {
@@ -95,10 +97,10 @@ export async function createModuleFixture(opts: {
       classId: opts.classId,
       title: opts.title,
       term: "Test Term",
-      createdById: opts.createdById ?? FIXTURE_USERS.admin.id,
+      createdById: opts.createdById ?? IDS.staffTeacherA,
     },
   });
-  const outcomes = [];
+  const outcomes: any[] = [];
   for (let i = 0; i < (opts.outcomes ?? []).length; i++) {
     const o = opts.outcomes![i];
     outcomes.push(
@@ -107,7 +109,7 @@ export async function createModuleFixture(opts: {
       })
     );
   }
-  const activities = [];
+  const activities: any[] = [];
   for (const a of opts.activities ?? []) {
     const activity = await prisma.activity.create({
       data: {
@@ -116,7 +118,7 @@ export async function createModuleFixture(opts: {
         type: a.type,
         activityDate: new Date("2026-09-01"),
         maxScore: a.maxScore ?? null,
-        createdById: opts.createdById ?? FIXTURE_USERS.admin.id,
+        createdById: opts.createdById ?? IDS.staffTeacherA,
         outcomes: {
           create: (a.outcomeIndexes ?? []).map((idx) => ({ outcomeId: outcomes[idx].id })),
         },

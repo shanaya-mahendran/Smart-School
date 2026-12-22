@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { fail, requireAdmin } from "@/lib/authz";
 
 export async function applyScholarship(data: {
   studentId: string;
@@ -11,6 +12,7 @@ export async function applyScholarship(data: {
   validUntil: string;
 }) {
   try {
+    await requireAdmin();
     const scholarship = await prisma.scholarship.create({
       data: {
         studentId: data.studentId,
@@ -29,12 +31,13 @@ export async function applyScholarship(data: {
       data: scholarship,
     };
   } catch (error: any) {
-    return { success: false, error: error.message || "Failed to apply scholarship." };
+    return fail(error);
   }
 }
 
 export async function getScholarships(studentId?: string) {
   try {
+    await requireAdmin();
     const scholarships = await prisma.scholarship.findMany({
       where: studentId ? { studentId } : undefined,
       include: {
@@ -44,12 +47,13 @@ export async function getScholarships(studentId?: string) {
     });
     return { success: true, data: scholarships };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    return fail(error);
   }
 }
 
 export async function revokeScholarship(id: string) {
   try {
+    await requireAdmin();
     await prisma.scholarship.update({
       where: { id },
       data: { isActive: false },
@@ -57,6 +61,6 @@ export async function revokeScholarship(id: string) {
     revalidatePath("/admin/scholarships");
     return { success: true, message: "Scholarship revoked." };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    return fail(error);
   }
 }

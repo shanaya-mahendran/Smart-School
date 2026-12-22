@@ -3,11 +3,40 @@
 import { prisma } from "@/lib/prisma";
 import { markAttendanceSchema } from "@/lib/validations";
 import { revalidatePath } from "next/cache";
+import {
+  NO_PERMISSION,
+  canAccessClass,
+  canTeacherAccessClass,
+  fail,
+  getAccessibleClassIds,
+  getTeacherStaff,
+  requireActor,
+  requireRole,
+  requireStaff,
+} from "@/lib/authz";
 
 export async function markAttendance(payload: any) {
   try {
+    const actor = await requireStaff();
     const validated = markAttendanceSchema.parse(payload);
     const dateObj = new Date(validated.date);
+
+    if (!validated.classId) {
+      return { success: false, error: "Class is required to mark attendance." };
+    }
+    if (!(await canAccessClass(actor, validated.classId))) {
+      throw new Error(NO_PERMISSION);
+    }
+
+    const studentIds = validated.records.map((r) => r.studentId);
+    if (studentIds.length > 0) {
+      const studentCount = await prisma.student.count({
+        where: { id: { in: studentIds }, classId: validated.classId, isActive: true },
+      });
+      if (studentCount !== new Set(studentIds).size) {
+        return { success: false, error: "A student in this list is not in the selected class." };
+      }
+    }
 
     const results = await prisma.$transaction(
       validated.records.map((rec) =>
@@ -40,15 +69,49 @@ export async function markAttendance(payload: any) {
       message: `Marked attendance for ${results.length} students on ${validated.date}.`,
     };
   } catch (error: any) {
-    return { success: false, error: error.message || "Failed to mark attendance." };
+    return fail(error);
   }
+}
+
+async function getOwnStudentId(actorId: string) {
+  const student = await prisma.student.findUnique({ where: { userId: actorId }, select: { id: true, classId: true } });
+  return student;
+}
+
+async function getLinkedStudentIds(parentId: string) {
+  const links = await prisma.parentChild.findMany({
+    where: { parentId },
+    select: { studentId: true },
+  });
+  return links.map((l) => l.studentId);
 }
 
 export async function getAttendanceByClassAndDate(classId: string, dateStr: string) {
   try {
-    const dateObj = new Date(dateStr);
+    const actor = await requireActor();
+    const specificClass = !!classId && classId !== "all";
+    if (specificClass && !(await canAccessClass(actor, classId))) {
+      throw new Error(NO_PERMISSION);
+    }
+
+    const accessible = await getAccessibleClassIds(actor);
+    const where: any = { isActive: true };
+
+    if (specificClass) where.classId = classId;
+    else if (accessible !== null) where.classId = { in: accessible };
+
+    if (actor.role === "STUDENT") {
+      const own = await getOwnStudentId(actor.id);
+      if (!own || (specificClass && own.classId !== classId)) return { success: true, data: [] };
+      where.id = own.id;
+    } else if (actor.role === "PARENT") {
+      const childIds = await getLinkedStudentIds(actor.id);
+      if (childIds.length === 0) return { success: true, data: [] };
+      where.id = { in: childIds };
+    }
+
     const students = await prisma.student.findMany({
-      where: { ...(classId && classId !== "all" ? { classId } : {}), isActive: true },
+      where,
       include: {
         user: true,
         class: true,
@@ -59,20 +122,39 @@ export async function getAttendanceByClassAndDate(classId: string, dateStr: stri
 
     return { success: true, data: students };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    return fail(error);
   }
 }
 
 export async function getAttendanceLogs(classId: string, month: number, year: number) {
   try {
+    const actor = await requireActor();
+    const specificClass = !!classId && classId !== "all";
+    if (specificClass && !(await canAccessClass(actor, classId))) {
+      throw new Error(NO_PERMISSION);
+    }
+
     const startDate = new Date(year, month - 1, 1);
     const endDate = new Date(year, month, 0, 23, 59, 59);
+    const where: any = { date: { gte: startDate, lte: endDate } };
+
+    if (actor.role === "STUDENT") {
+      const own = await getOwnStudentId(actor.id);
+      if (!own) return { success: true, data: [] };
+      where.studentId = own.id;
+      if (specificClass && own.classId !== classId) throw new Error(NO_PERMISSION);
+    } else if (actor.role === "PARENT") {
+      const childIds = await getLinkedStudentIds(actor.id);
+      if (childIds.length === 0) return { success: true, data: [] };
+      where.studentId = { in: childIds };
+    } else {
+      const accessible = await getAccessibleClassIds(actor);
+      if (specificClass) where.student = { classId };
+      else if (accessible !== null) where.student = { classId: { in: accessible } };
+    }
 
     const logs = await prisma.attendance.findMany({
-      where: {
-        date: { gte: startDate, lte: endDate },
-        ...(classId && classId !== "all" ? { student: { classId } } : {}),
-      },
+      where,
       include: {
         student: { include: { user: true, class: true } },
       },
@@ -81,12 +163,24 @@ export async function getAttendanceLogs(classId: string, month: number, year: nu
 
     return { success: true, data: logs };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    return fail(error);
   }
 }
 
 export async function getComprehensiveAttendanceOverview(classId?: string) {
   try {
+    const actor = await requireRole(["ADMIN", "TEACHER"]);
+    const specificClass = !!classId && classId !== "all";
+    if (specificClass && !(await canAccessClass(actor, classId))) {
+      throw new Error(NO_PERMISSION);
+    }
+    const accessible = await getAccessibleClassIds(actor);
+    const classFilter: any = specificClass
+      ? classId
+      : accessible !== null
+      ? { in: accessible }
+      : undefined;
+
     const dayOfWeekNames = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
     const currentDayName = dayOfWeekNames[new Date().getDay()];
 
@@ -94,7 +188,7 @@ export async function getComprehensiveAttendanceOverview(classId?: string) {
       prisma.timetable.findMany({
         where: {
           dayOfWeek: currentDayName as any,
-          ...(classId && classId !== "all" ? { classId } : {}),
+          ...(classFilter !== undefined ? { classId: classFilter } : {}),
         },
         include: {
           class: true,
@@ -105,7 +199,7 @@ export async function getComprehensiveAttendanceOverview(classId?: string) {
       prisma.student.findMany({
         where: {
           isActive: true,
-          ...(classId && classId !== "all" ? { classId } : {}),
+          ...(classFilter !== undefined ? { classId: classFilter } : {}),
         },
         include: {
           user: true,
@@ -166,12 +260,20 @@ export async function getComprehensiveAttendanceOverview(classId?: string) {
       },
     };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    return fail(error);
   }
 }
 
 export async function getTeacherAssignedClassesAndSubjects(userId: string) {
   try {
+    const actor = await requireActor();
+    if (actor.role === "TEACHER" && actor.id !== userId) {
+      throw new Error(NO_PERMISSION);
+    }
+    if (actor.role !== "TEACHER" && actor.role !== "ADMIN") {
+      throw new Error(NO_PERMISSION);
+    }
+
     const staff = await prisma.staff.findUnique({
       where: { userId },
       include: {
@@ -183,22 +285,11 @@ export async function getTeacherAssignedClassesAndSubjects(userId: string) {
     });
 
     if (!staff) {
-      // Fallback for demo: return first class
-      const allClasses = await prisma.class.findMany();
-      return {
-        success: true,
-        data: allClasses.map((c) => ({
-          classId: c.id,
-          className: c.name,
-          subjectName: "General Subject",
-          roleType: "Assigned Teacher",
-        })),
-      };
+      return { success: false, error: "Staff profile not found." };
     }
 
     const assignments: { classId: string; className: string; subjectName: string; roleType: string }[] = [];
 
-    // If Class Teacher, allow marking for their managed class
     if (staff.classManaged) {
       assignments.push({
         classId: staff.classManaged.id,
@@ -208,7 +299,6 @@ export async function getTeacherAssignedClassesAndSubjects(userId: string) {
       });
     }
 
-    // Add specific subject slots assigned in timetable
     staff.timetableSlots.forEach((slot) => {
       const exists = assignments.some(
         (a) => a.classId === slot.classId && a.subjectName === slot.subjectName
@@ -223,22 +313,8 @@ export async function getTeacherAssignedClassesAndSubjects(userId: string) {
       }
     });
 
-    // If no timetable slots exist yet for this teacher, return all classes with their department subject
-    if (assignments.length === 0) {
-      const allClasses = await prisma.class.findMany();
-      allClasses.forEach((c) => {
-        assignments.push({
-          classId: c.id,
-          className: c.name,
-          subjectName: staff.department || "Subject Class",
-          roleType: "Department Teacher",
-        });
-      });
-    }
-
     return { success: true, data: assignments };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    return fail(error);
   }
 }
-

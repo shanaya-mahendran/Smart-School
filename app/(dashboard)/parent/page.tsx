@@ -4,7 +4,6 @@ import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Users, FileText, Download, Loader2, DollarSign, ClipboardList, CheckCircle2 } from "lucide-react";
 import { getLoggedInUserProfile } from "@/actions/auth";
-import { getStudents } from "@/actions/students";
 import { getReportCardData } from "@/actions/grades";
 import { PDFDownloadButton } from "@/components/pdf/PDFDownloadButton";
 import { ReportCardDocument } from "@/components/pdf/ReportCardDocument";
@@ -14,28 +13,19 @@ export default function ParentPortalPage() {
   const [parentUser, setParentUser] = useState<any>(null);
   const [child, setChild] = useState<any>(null);
   const [reportData, setReportData] = useState<any>(null);
+  const [noChild, setNoChild] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     getLoggedInUserProfile().then(async (user) => {
-      let targetChildId = "";
+      setParentUser(user);
       if (user && user.role === "PARENT" && user.parentChildren && user.parentChildren.length > 0) {
-        setParentUser(user);
         const childRecord = user.parentChildren[0].student;
         setChild(childRecord);
-        targetChildId = childRecord.id;
-      } else {
-        const res = await getStudents();
-        if (res.success && (res.data as any).length > 0) {
-          const c = (res.data as any)[0];
-          setChild(c);
-          targetChildId = c.id;
-        }
-      }
-
-      if (targetChildId) {
-        const rRes = await getReportCardData(targetChildId);
+        const rRes = await getReportCardData(childRecord.id);
         if (rRes.success) setReportData(rRes.data);
+      } else {
+        setNoChild(true);
       }
       setLoading(false);
     });
@@ -45,6 +35,21 @@ export default function ParentPortalPage() {
     return (
       <div className="flex items-center justify-center h-64 text-slate-400">
         <Loader2 className="w-7 h-7 animate-spin text-purple-400 mr-2" /> Loading parent portal...
+      </div>
+    );
+  }
+
+  if (noChild) {
+    return (
+      <div className="space-y-6">
+        <div className="bg-gradient-to-r from-purple-950/60 via-slate-900 to-indigo-950/60 p-6 rounded-2xl border border-purple-500/20 shadow-xl">
+          <h1 className="text-2xl font-extrabold text-white flex items-center gap-2">
+            Welcome, {parentUser?.name || "Parent"}! <Users className="w-6 h-6 text-purple-400" />
+          </h1>
+        </div>
+        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-12 text-center text-slate-400 text-sm">
+          No child is linked to this parent account yet. Please contact the school office.
+        </div>
       </div>
     );
   }

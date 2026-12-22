@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { fail, getAccessibleClassIds, requireActor, requireAdmin } from "@/lib/authz";
 
 export async function createClass(data: {
   name: string;
@@ -11,6 +12,7 @@ export async function createClass(data: {
   classTeacherId?: string;
 }) {
   try {
+    await requireAdmin();
     const existing = await prisma.class.findFirst({
       where: { name: data.name, academicYear: data.academicYear },
     });
@@ -38,13 +40,16 @@ export async function createClass(data: {
 
     return { success: true, message: `Class ${newClass.name} created successfully.`, data: newClass };
   } catch (error: any) {
-    return { success: false, error: error.message || "Failed to create class." };
+    return fail(error);
   }
 }
 
 export async function getClasses() {
   try {
+    const actor = await requireActor();
+    const accessible = await getAccessibleClassIds(actor);
     const classes = await prisma.class.findMany({
+      where: accessible === null ? undefined : { id: { in: accessible } },
       include: {
         classTeacher: { include: { user: true } },
         _count: { select: { students: true } },
@@ -54,16 +59,17 @@ export async function getClasses() {
 
     return { success: true, data: classes };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    return fail(error);
   }
 }
 
 export async function deleteClass(id: string) {
   try {
+    await requireAdmin();
     await prisma.class.delete({ where: { id } });
     revalidatePath("/admin/classes");
     return { success: true, message: "Class deleted successfully." };
   } catch (error: any) {
-    return { success: false, error: error.message || "Failed to delete class." };
+    return fail(error);
   }
 }

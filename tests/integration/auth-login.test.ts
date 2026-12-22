@@ -23,7 +23,7 @@ describe("login, logout and password hashing", () => {
     ["studentBhavya", "STUDENT"],
     ["parentA", "PARENT"],
     ["parentUnlinked", "PARENT"],
-  ] as const)("logs in the invented fixture user %s with role %s", async (key, expectedRole) => {
+   ] as any)("logs in the invented fixture user %s with role %s", async (key, expectedRole) => {
     const user = FIXTURE_USERS[key];
     const res = await loginUser(user.email, TEST_PASSWORD);
     expect(res.success).toBe(true);
@@ -55,14 +55,14 @@ describe("login, logout and password hashing", () => {
   it("rejects a wrong password without setting a session cookie", async () => {
     const res = await loginUser(EMAILS.admin, "WrongPassword!999");
     expect(res.success).toBe(false);
-    expect(res.error).toMatch(/Incorrect password/);
+    expect(res.error).toMatch(/Invalid email or password/);
     expect(__getJar().token).toBeUndefined();
   });
 
   it("rejects an unknown email", async () => {
     const res = await loginUser("nobody@testschool.example", TEST_PASSWORD);
     expect(res.success).toBe(false);
-    expect(res.error).toMatch(/No user found/);
+    expect(res.error).toMatch(/Invalid email or password/);
     expect(__getJar().token).toBeUndefined();
   });
 
@@ -72,7 +72,7 @@ describe("login, logout and password hashing", () => {
     try {
       const res = await loginUser(email, TEST_PASSWORD);
       expect(res.success).toBe(false);
-      expect(res.error).toMatch(/no password set/);
+      expect(res.error).toMatch(/Invalid email or password/);
     } finally {
       await prisma.user.deleteMany({ where: { email } });
     }

@@ -29,13 +29,13 @@ test.describe("login and role portals", () => {
 
   test("wrong password shows an error and stays on the login page", async ({ page }) => {
     await login(page, EMAILS.admin, "WrongPassword!999");
-    await expect(page.getByText("Incorrect password. Please try again.")).toBeVisible();
+    await expect(page.getByText("Invalid email or password.")).toBeVisible();
     await expect(page).toHaveURL(/\/login$/);
   });
 
   test("unknown email shows an error and stays on the login page", async ({ page }) => {
     await login(page, "nobody@testschool.example", "TestPass!2345");
-    await expect(page.getByText("No user found with this email address.")).toBeVisible();
+    await expect(page.getByText("Invalid email or password.")).toBeVisible();
     await expect(page).toHaveURL(/\/login$/);
   });
 

@@ -3,28 +3,20 @@
 import React, { useState, useEffect } from "react";
 import { ClipboardList, Loader2 } from "lucide-react";
 import { getLoggedInUserProfile } from "@/actions/auth";
-import { getStudents } from "@/actions/students";
 import { getReportCardData } from "@/actions/grades";
 
 export default function ParentAttendancePage() {
   const [reportData, setReportData] = useState<any>(null);
+  const [noChild, setNoChild] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     getLoggedInUserProfile().then(async (user) => {
-      let targetChildId = "";
       if (user && user.role === "PARENT" && user.parentChildren?.length > 0) {
-        targetChildId = user.parentChildren[0].student.id;
-      } else {
-        const res = await getStudents();
-        if (res.success && (res.data as any).length > 0) {
-          targetChildId = (res.data as any)[0].id;
-        }
-      }
-
-      if (targetChildId) {
-        const rRes = await getReportCardData(targetChildId);
+        const rRes = await getReportCardData(user.parentChildren[0].student.id);
         if (rRes.success) setReportData(rRes.data);
+      } else {
+        setNoChild(true);
       }
       setLoading(false);
     });
@@ -37,7 +29,7 @@ export default function ParentAttendancePage() {
           <h1 className="text-xl font-extrabold text-white flex items-center gap-2">
             <ClipboardList className="w-5 h-5 text-purple-400" /> Child Attendance Logs
           </h1>
-          <p className="text-xs text-slate-400 mt-1">Attendance Rate: <strong className="text-emerald-400">{reportData?.attendancePercentage || "96.5"}%</strong></p>
+          <p className="text-xs text-slate-400 mt-1">Attendance Rate: <strong className="text-emerald-400">{reportData?.attendancePercentage ? `${reportData.attendancePercentage}%` : "—"}</strong></p>
         </div>
       </div>
 
@@ -46,6 +38,8 @@ export default function ParentAttendancePage() {
           <div className="flex items-center justify-center py-16 text-slate-400">
             <Loader2 className="w-6 h-6 animate-spin mr-2 text-purple-400" /> Loading attendance logs...
           </div>
+        ) : noChild ? (
+          <div className="text-center py-16 text-slate-400">No child is linked to this parent account yet. Please contact the school office.</div>
         ) : !reportData?.student?.attendances || reportData.student.attendances.length === 0 ? (
           <div className="text-center py-16 text-slate-400">No attendance records logged for your child yet.</div>
         ) : (

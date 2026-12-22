@@ -3,37 +3,21 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { GraduationCap, Shield, User, Lock, ArrowRight, Loader2, ChevronDown } from "lucide-react";
+import { GraduationCap, Shield, User, Lock, ArrowRight, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { loginUser } from "@/actions/auth";
-
-const SAMPLE_TEACHERS = [
-  { name: "Dr. Alan Turing (Math & CS)", email: "alan.turing@ssms.edu" },
-  { name: "Prof. Richard Feynman (Physics)", email: "richard.feynman@ssms.edu" },
-];
 
 export default function LoginPage() {
   const router = useRouter();
   const [role, setRole] = useState<"ADMIN" | "TEACHER" | "STUDENT" | "PARENT">("ADMIN");
-  const [email, setEmail] = useState("admin@ssms.edu");
-  const [password, setPassword] = useState("Admin123!");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleRoleSelect = (r: "ADMIN" | "TEACHER" | "STUDENT" | "PARENT") => {
     setRole(r);
-    if (r === "ADMIN") {
-      setEmail("admin@ssms.edu");
-      setPassword("Admin123!");
-    } else if (r === "TEACHER") {
-      setEmail("alan.turing@ssms.edu");
-      setPassword("Teacher123!");
-    } else if (r === "STUDENT") {
-      setEmail("alice.johnson@ssms.edu");
-      setPassword("Student123!");
-    } else {
-      setEmail("robert.johnson@ssms.edu");
-      setPassword("Parent123!");
-    }
+    setEmail("");
+    setPassword("");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -100,28 +84,6 @@ export default function LoginPage() {
             </button>
           ))}
         </div>
-
-        {/* Teacher Quick Selector dropdown */}
-        {role === "TEACHER" && (
-          <div className="mb-4 p-3 bg-slate-950 rounded-xl border border-slate-800 space-y-1">
-            <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Select Teacher Account</span>
-            <div className="relative">
-              <select
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500 appearance-none cursor-pointer"
-              >
-                {SAMPLE_TEACHERS.map((t) => (
-                  <option key={t.email} value={t.email}>
-                    {t.name} ({t.email})
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
-            <p className="text-[10px] text-slate-500 italic mt-1">Or type any onboarded teacher email below.</p>
-          </div>
-        )}
 
         {/* Login Form */}
         <form onSubmit={handleSubmit} className="space-y-4">

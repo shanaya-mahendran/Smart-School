@@ -4,9 +4,11 @@ import { prisma } from "@/lib/prisma";
 import { generateInvoiceNumber } from "@/lib/utils";
 import { recordPaymentSchema } from "@/lib/validations";
 import { revalidatePath } from "next/cache";
+import { fail, requireAdmin } from "@/lib/authz";
 
 export async function getInvoices(statusFilter?: string, classFilter?: string) {
   try {
+    await requireAdmin();
     const invoices = await prisma.invoice.findMany({
       where: {
         ...(statusFilter && statusFilter !== "all" ? { status: statusFilter as any } : {}),
@@ -27,12 +29,13 @@ export async function getInvoices(statusFilter?: string, classFilter?: string) {
     });
     return { success: true, data: invoices };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    return fail(error);
   }
 }
 
 export async function generateClassInvoices(classId: string, dueDateStr: string) {
   try {
+    await requireAdmin();
     const feeStructures = await prisma.feeStructure.findMany({
       where: { classId },
     });
@@ -61,7 +64,6 @@ export async function generateClassInvoices(classId: string, dueDateStr: string)
         const student = students[i];
         const invoiceNum = generateInvoiceNumber(invoiceCount + i + 1);
 
-        // Calculate scholarship discount
         const totalScholarship = student.scholarships.reduce((acc: number, s: any) => acc + s.amount, 0);
         const finalAmount = Math.max(0, totalFeeAmount - totalScholarship);
 
@@ -86,12 +88,13 @@ export async function generateClassInvoices(classId: string, dueDateStr: string)
       message: `Generated ${createdCount} invoice(s) for class successfully.`,
     };
   } catch (error: any) {
-    return { success: false, error: error.message || "Failed to generate invoices." };
+    return fail(error);
   }
 }
 
 export async function recordPayment(payload: any) {
   try {
+    await requireAdmin();
     const validated = recordPaymentSchema.parse(payload);
 
     const invoice = await prisma.invoice.findUnique({
@@ -134,24 +137,23 @@ export async function recordPayment(payload: any) {
       }.`,
     };
   } catch (error: any) {
-    return { success: false, error: error.message || "Failed to record payment." };
+    return fail(error);
   }
 }
 
 export async function flagOverdueInvoices() {
   try {
+    await requireAdmin();
     const result = await prisma.invoice.updateMany({
       where: {
         status: "UNPAID",
         dueDate: { lt: new Date() },
       },
-      data: {
-        status: "OVERDUE",
-      },
+      data: { status: "OVERDUE" },
     });
 
     return { success: true, updatedCount: result.count };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    return fail(error);
   }
 }

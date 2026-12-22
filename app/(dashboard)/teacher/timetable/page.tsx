@@ -4,31 +4,21 @@ import React, { useState, useEffect } from "react";
 import { Calendar, Clock, Loader2, BookOpen, Building2 } from "lucide-react";
 import { getLoggedInUserProfile } from "@/actions/auth";
 import { getTeacherTimetable } from "@/actions/timetable";
-import { getStaffList } from "@/actions/staff";
 
 export default function TeacherTimetablePage() {
   const [timetable, setTimetable] = useState<any[]>([]);
   const [teacherName, setTeacherName] = useState("");
+  const [noStaff, setNoStaff] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     getLoggedInUserProfile().then(async (user) => {
-      let targetTeacherId = "";
       if (user && user.role === "TEACHER" && user.staffProfile) {
-        targetTeacherId = user.staffProfile.id;
         setTeacherName(user.name);
-      } else {
-        const res = await getStaffList();
-        if (res.success && (res.data as any).length > 0) {
-          const t = (res.data as any).find((s: any) => s.user.role === "TEACHER") || (res.data as any)[0];
-          targetTeacherId = t.id;
-          setTeacherName(t.user.name);
-        }
-      }
-
-      if (targetTeacherId) {
-        const ttRes = await getTeacherTimetable(targetTeacherId);
+        const ttRes = await getTeacherTimetable(user.staffProfile.id);
         if (ttRes.success) setTimetable(ttRes.data as any);
+      } else {
+        setNoStaff(true);
       }
       setLoading(false);
     });
@@ -54,6 +44,8 @@ export default function TeacherTimetablePage() {
           <div className="flex items-center justify-center py-16 text-slate-400">
             <Loader2 className="w-6 h-6 animate-spin mr-2 text-emerald-400" /> Loading teaching schedule...
           </div>
+        ) : noStaff ? (
+          <div className="text-center py-16 text-slate-400">No staff profile is linked to this account yet. Please contact the school office.</div>
         ) : timetable.length === 0 ? (
           <div className="text-center py-16 text-slate-400">No assigned classes in schedule.</div>
         ) : (

@@ -31,7 +31,7 @@ const validEnroll = {
 describe("validation schemas", () => {
   it("accepts a valid enrollment and rejects invalid fields", () => {
     expect(enrollStudentSchema.safeParse(validEnroll).success).toBe(true);
-    expect(enrollStudentSchema.safeParse({ ...validEnroll, password: undefined }).success).toBe(true);
+    expect(enrollStudentSchema.safeParse({ ...validEnroll, password: undefined }).success).toBe(false);
     expect(enrollStudentSchema.safeParse({ ...validEnroll, email: "not-an-email" }).success).toBe(false);
     expect(enrollStudentSchema.safeParse({ ...validEnroll, name: "A" }).success).toBe(false);
     expect(enrollStudentSchema.safeParse({ ...validEnroll, password: "123" }).success).toBe(false);
@@ -45,6 +45,7 @@ describe("validation schemas", () => {
     const valid = {
       name: "Invented Teacher",
       email: "invented.teacher@testschool.example",
+      password: "TestPass!2345",
       department: "Mathematics Test",
       designation: "Test Teacher",
       dateOfJoining: "2024-01-15",

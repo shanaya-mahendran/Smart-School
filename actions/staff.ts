@@ -5,11 +5,13 @@ import { onboardStaffSchema } from "@/lib/validations";
 import { generateStaffId } from "@/lib/utils";
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
+import { fail, requireAdmin } from "@/lib/authz";
 
 export async function onboardStaff(formData: any) {
   try {
+    await requireAdmin();
     const validated = onboardStaffSchema.parse(formData);
-    const hashedPassword = await bcrypt.hash(validated.password || "Teacher123!", 10);
+    const hashedPassword = await bcrypt.hash(validated.password, 10);
 
     const staffCount = await prisma.staff.count();
     const staffId = generateStaffId(staffCount + 1);
@@ -56,12 +58,13 @@ export async function onboardStaff(formData: any) {
       data: result,
     };
   } catch (error: any) {
-    return { success: false, error: error.message || "Failed to onboard staff." };
+    return fail(error);
   }
 }
 
 export async function getStaffList() {
   try {
+    await requireAdmin();
     const staff = await prisma.staff.findMany({
       include: {
         user: true,
@@ -71,6 +74,6 @@ export async function getStaffList() {
     });
     return { success: true, data: staff };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    return fail(error);
   }
 }

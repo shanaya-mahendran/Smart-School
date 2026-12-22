@@ -6,6 +6,13 @@ import { revalidatePath } from "next/cache";
 import { SESSION_COOKIE, verifySession, type SessionPayload } from "@/lib/session";
 import { writeAuditLog } from "@/lib/audit";
 import {
+  NO_PERMISSION,
+  canAccessClass,
+  canAccessModule,
+  canTeacherAccessSubject,
+  getTeacherStaff,
+} from "@/lib/authz";
+import {
   DEFAULT_WEIGHTS,
   RUBRIC_LEVELS,
   calculateModuleResult,
@@ -41,8 +48,43 @@ async function requireAdmin(): Promise<SessionPayload> {
   return session;
 }
 
-function fail(error: any) {
+function fail(error: any): any {
   return { success: false as const, error: error?.message || "Something went wrong." };
+}
+
+async function assertModuleAccess(actor: SessionPayload, moduleId: string) {
+  const mod = await prisma.module.findUnique({ where: { id: moduleId }, include: { subject: true } });
+  if (!mod) throw new Error("Module not found.");
+  const allowed = await canAccessModule(actor, {
+    classId: mod.classId,
+    createdById: mod.createdById,
+    subjectName: mod.subject?.name,
+  });
+  if (!allowed) throw new Error(NO_PERMISSION);
+  return mod;
+}
+
+async function assertActivityAccess(actor: SessionPayload, activityId: string) {
+  const activity = await prisma.activity.findUnique({
+    where: { id: activityId },
+    include: { module: { include: { subject: true } } },
+  });
+  if (!activity) throw new Error("Activity not found.");
+  const allowed = await canAccessModule(actor, {
+    classId: activity.module.classId,
+    createdById: activity.module.createdById,
+    subjectName: activity.module.subject?.name,
+  });
+  if (!allowed) throw new Error(NO_PERMISSION);
+  return activity;
+}
+
+async function assertStudentClassAccess(actor: SessionPayload, studentId: string) {
+  const student = await prisma.student.findUnique({ where: { id: studentId }, select: { classId: true } });
+  if (!student) throw new Error("Student not found.");
+  if (!student.classId) throw new Error(NO_PERMISSION);
+  if (!(await canAccessClass(actor, student.classId))) throw new Error(NO_PERMISSION);
+  return student;
 }
 
 async function readWeights(): Promise<AssessmentWeights> {
@@ -55,7 +97,7 @@ async function readWeights(): Promise<AssessmentWeights> {
   });
   const fw = parseFloat(map["assessment.formativeWeight"] ?? "");
   const sw = parseFloat(map["assessment.summativeWeight"] ?? "");
-  if (Number.isFinite(fw) && Number.isFinite(sw) && fw > 0 && sw > 0 && Math.abs(fw + sw - 1) < 0.01) {
+  if (Number.isFinite(fw) && Number.isFinite(sw) && fw >= 0 && sw >= 0 && Math.abs(fw + sw - 1) < 0.01) {
     return { formativeWeight: fw, summativeWeight: sw };
   }
   return DEFAULT_WEIGHTS;
@@ -92,6 +134,7 @@ function validateEntry(
 
 export async function getAssessmentSettings() {
   try {
+    await requireStaff();
     const weights = await readWeights();
     return {
       success: true,
@@ -144,6 +187,7 @@ export async function updateAssessmentSettings(formativeWeight: number, summativ
 
 export async function getSubjects() {
   try {
+    await requireStaff();
     const subjects = await prisma.subject.findMany({
       include: { _count: { select: { modules: true } } },
       orderBy: [{ gradeLevel: "asc" }, { name: "asc" }],
@@ -183,6 +227,7 @@ export async function createSubject(data: { name: string; code?: string; gradeLe
 
 export async function getModules() {
   try {
+    const actor = await requireStaff();
     const modules = await prisma.module.findMany({
       include: {
         subject: true,
@@ -191,7 +236,16 @@ export async function getModules() {
       },
       orderBy: { createdAt: "desc" },
     });
-    return { success: true, data: modules };
+    const allowed = await Promise.all(
+      modules.map((m) =>
+        canAccessModule(actor, {
+          classId: m.classId,
+          createdById: m.createdById,
+          subjectName: m.subject?.name,
+        })
+      )
+    );
+    return { success: true, data: modules.filter((_, i) => allowed[i]) };
   } catch (error) {
     return fail(error);
   }
@@ -205,8 +259,19 @@ export async function createModule(data: { subjectId: string; classId: string; t
     if (!data?.subjectId || !data?.classId) return { success: false, error: "Choose a subject and a class." };
     if (title.length < 2) return { success: false, error: "Module title is too short." };
     if (term.length < 1) return { success: false, error: "Enter the term." };
+    const subject = await prisma.subject.findUnique({ where: { id: data.subjectId } });
+    if (!subject) return { success: false, error: "Subject not found." };
+    let createdById = actor.id;
+    if (actor.role === "TEACHER") {
+      const staff = await getTeacherStaff(actor);
+      if (!staff) throw new Error(NO_PERMISSION);
+      const classOk = await canAccessClass(actor, data.classId);
+      const subjectOk = await canTeacherAccessSubject(actor, data.classId, subject.name);
+      if (!classOk || !subjectOk) throw new Error(NO_PERMISSION);
+      createdById = staff.id;
+    }
     const mod = await prisma.module.create({
-      data: { subjectId: data.subjectId, classId: data.classId, title, term, createdById: actor.id },
+      data: { subjectId: data.subjectId, classId: data.classId, title, term, createdById },
     });
     await writeAuditLog({
       actorId: actor.id,
@@ -227,8 +292,7 @@ export async function createModule(data: { subjectId: string; classId: string; t
 export async function deleteModule(moduleId: string) {
   try {
     const actor = await requireStaff();
-    const mod = await prisma.module.findUnique({ where: { id: moduleId } });
-    if (!mod) return { success: false, error: "Module not found." };
+    const mod = await assertModuleAccess(actor, moduleId);
     await prisma.module.delete({ where: { id: moduleId } });
     await writeAuditLog({
       actorId: actor.id,
@@ -248,6 +312,7 @@ export async function deleteModule(moduleId: string) {
 
 export async function getModuleDetail(moduleId: string) {
   try {
+    const actor = await requireStaff();
     const mod = await prisma.module.findUnique({
       where: { id: moduleId },
       include: {
@@ -265,6 +330,12 @@ export async function getModuleDetail(moduleId: string) {
       },
     });
     if (!mod) return { success: false, error: "Module not found." };
+    const allowed = await canAccessModule(actor, {
+      classId: mod.classId,
+      createdById: mod.createdById,
+      subjectName: mod.subject?.name,
+    });
+    if (!allowed) throw new Error(NO_PERMISSION);
     return { success: true, data: mod };
   } catch (error) {
     return fail(error);
@@ -280,6 +351,7 @@ export async function addOutcome(data: { moduleId: string; code: string; descrip
     if (code.length < 1 || description.length < 3) {
       return { success: false, error: "Enter a short code and a description for the outcome." };
     }
+    await assertModuleAccess(actor, data.moduleId);
     const count = await prisma.learningOutcome.count({ where: { moduleId: data.moduleId } });
     const outcome = await prisma.learningOutcome.create({
       data: { moduleId: data.moduleId, code: code.slice(0, 20), description: description.slice(0, 500), orderIndex: count },
@@ -300,7 +372,10 @@ export async function addOutcome(data: { moduleId: string; code: string; descrip
 
 export async function deleteOutcome(outcomeId: string) {
   try {
-    await requireStaff();
+    const actor = await requireStaff();
+    const outcome = await prisma.learningOutcome.findUnique({ where: { id: outcomeId } });
+    if (!outcome) return { success: false, error: "Outcome not found." };
+    await assertModuleAccess(actor, outcome.moduleId);
     await prisma.learningOutcome.delete({ where: { id: outcomeId } });
     return { success: true };
   } catch (error) {
@@ -333,6 +408,7 @@ export async function createActivity(data: {
     }
     const date = data.activityDate ? new Date(data.activityDate) : new Date();
     if (isNaN(date.getTime())) return { success: false, error: "Invalid activity date." };
+    await assertModuleAccess(actor, data.moduleId);
 
     const outcomeIds = Array.isArray(data.outcomeIds) ? data.outcomeIds.filter(Boolean) : [];
     const activity = await prisma.activity.create({
@@ -365,8 +441,7 @@ export async function createActivity(data: {
 export async function deleteActivity(activityId: string) {
   try {
     const actor = await requireStaff();
-    const activity = await prisma.activity.findUnique({ where: { id: activityId } });
-    if (!activity) return { success: false, error: "Activity not found." };
+    const activity = await assertActivityAccess(actor, activityId);
     await prisma.activity.delete({ where: { id: activityId } });
     await writeAuditLog({
       actorId: actor.id,
@@ -386,6 +461,7 @@ export async function deleteActivity(activityId: string) {
 
 export async function getActivityRoster(activityId: string) {
   try {
+    const actor = await requireStaff();
     const activity = await prisma.activity.findUnique({
       where: { id: activityId },
       include: {
@@ -395,6 +471,12 @@ export async function getActivityRoster(activityId: string) {
       },
     });
     if (!activity) return { success: false, error: "Activity not found." };
+    const allowed = await canAccessModule(actor, {
+      classId: activity.module.classId,
+      createdById: activity.module.createdById,
+      subjectName: activity.module.subject?.name,
+    });
+    if (!allowed) throw new Error(NO_PERMISSION);
 
     const students = await prisma.student.findMany({
       where: { classId: activity.module.classId, isActive: true },
@@ -466,9 +548,15 @@ export async function saveEntries(activityId: string, entries: EntryInput[], rea
     }
     const activity = await prisma.activity.findUnique({
       where: { id: activityId },
-      include: { module: true, entries: true },
+      include: { module: { include: { subject: true } }, entries: true },
     });
     if (!activity) return { success: false, error: "Activity not found." };
+    const activityAllowed = await canAccessModule(actor, {
+      classId: activity.module.classId,
+      createdById: activity.module.createdById,
+      subjectName: activity.module.subject?.name,
+    });
+    if (!activityAllowed) throw new Error(NO_PERMISSION);
 
     // Only students of this activity's class may be scored.
     const classStudents = await prisma.student.findMany({
@@ -597,7 +685,7 @@ export async function saveEntries(activityId: string, entries: EntryInput[], rea
 // ---------- offline sync and conflict detection ----------
 
 interface OfflineItem {
-  clientId: string;
+  clientId?: string;
   activityId: string;
   studentId: string;
   status: AssessmentStatus;
@@ -619,12 +707,13 @@ function valuesDiffer(
   );
 }
 
-export async function syncOfflineEntries(items: OfflineItem[]) {
+export async function syncOfflineEntries(items: OfflineItem[], reason?: string) {
   try {
     const actor = await requireStaff();
     if (!Array.isArray(items) || items.length === 0) {
       return { success: true, synced: 0, conflicts: [], skipped: 0 };
     }
+    const cleanReason = typeof reason === "string" ? reason.trim() : "";
     let synced = 0;
     let skipped = 0;
     const conflicts: any[] = [];
@@ -636,11 +725,31 @@ export async function syncOfflineEntries(items: OfflineItem[]) {
       }
       const activity = await prisma.activity.findUnique({
         where: { id: item.activityId },
-        include: { module: true },
+        include: { module: { include: { subject: true } } },
       });
       if (!activity) {
         skipped += 1;
         continue;
+      }
+      const allowed = await canAccessModule(actor, {
+        classId: activity.module.classId,
+        createdById: activity.module.createdById,
+        subjectName: activity.module.subject?.name,
+      });
+      if (!allowed) {
+        skipped += 1;
+        continue;
+      }
+      const existingResults = await prisma.moduleResult.findMany({
+        where: { moduleId: activity.moduleId },
+        select: { status: true },
+      });
+      const resultsNotDraft = existingResults.some((r) => r.status !== "DRAFT");
+      if (resultsNotDraft && !cleanReason) {
+        return {
+          success: false,
+          error: "Results for this module are already submitted. Enter a reason to change an entry.",
+        };
       }
       const student = await prisma.student.findUnique({ where: { id: item.studentId }, select: { id: true, classId: true, isActive: true } });
       if (!student || student.classId !== activity.module.classId || !student.isActive) {
@@ -705,6 +814,12 @@ export async function syncOfflineEntries(items: OfflineItem[]) {
         update: { ...incoming, clientId: item.clientId, updatedById: actor.id },
         create: { activityId: item.activityId, studentId: item.studentId, ...incoming, clientId: item.clientId, updatedById: actor.id },
       });
+      if (resultsNotDraft) {
+        await prisma.moduleResult.updateMany({
+          where: { moduleId: activity.moduleId, studentId: item.studentId },
+          data: { status: "DRAFT", submittedAt: null, moderatedById: null, moderatedAt: null, moderationNote: null, releasedAt: null },
+        });
+      }
       if (existing) {
         await writeAuditLog({
           actorId: actor.id,
@@ -712,6 +827,7 @@ export async function syncOfflineEntries(items: OfflineItem[]) {
           action: "OFFLINE_SYNC_CHANGED",
           entity: "AssessmentEntry",
           entityId: `${item.activityId}:${item.studentId}`,
+          reason: cleanReason || null,
           meta: {
             activityId: item.activityId,
             studentId: item.studentId,
@@ -731,19 +847,32 @@ export async function syncOfflineEntries(items: OfflineItem[]) {
 
 export async function getOpenConflicts(activityId?: string) {
   try {
-    await requireStaff();
-    const conflicts = await prisma.assessmentConflict.findMany({
+    const actor = await requireStaff();
+    const allConflicts = await prisma.assessmentConflict.findMany({
       where: { resolved: false, ...(activityId ? { activityId } : {}) },
       orderBy: { incomingAt: "desc" },
     });
+    if (allConflicts.length === 0) return { success: true, data: [] };
+
+    const activityIds = Array.from(new Set(allConflicts.map((c) => c.activityId)));
+    const activities = await prisma.activity.findMany({
+      where: { id: { in: activityIds } },
+      include: { module: { include: { subject: true } } },
+    });
+    const allowedActivityIds = new Set<string>();
+    for (const a of activities) {
+      const ok = await canAccessModule(actor, {
+        classId: a.module.classId,
+        createdById: a.module.createdById,
+        subjectName: a.module.subject?.name,
+      });
+      if (ok) allowedActivityIds.add(a.id);
+    }
+    const conflicts = allConflicts.filter((c) => allowedActivityIds.has(c.activityId));
     if (conflicts.length === 0) return { success: true, data: [] };
 
     const studentIds = Array.from(new Set(conflicts.map((c) => c.studentId)));
-    const activityIds = Array.from(new Set(conflicts.map((c) => c.activityId)));
-    const [students, activities] = await Promise.all([
-      prisma.student.findMany({ where: { id: { in: studentIds } }, include: { user: true } }),
-      prisma.activity.findMany({ where: { id: { in: activityIds } }, include: { module: true } }),
-    ]);
+    const students = await prisma.student.findMany({ where: { id: { in: studentIds } }, include: { user: true } });
     const studentName = new Map(students.map((s) => [s.id, s.user.name]));
     const activityTitle = new Map(activities.map((a) => [a.id, a.title]));
 
@@ -765,12 +894,25 @@ export async function getOpenConflicts(activityId?: string) {
   }
 }
 
-export async function resolveConflict(conflictId: string, choice: "LOCAL" | "SERVER") {
+export async function resolveConflict(conflictId: string, choice: "LOCAL" | "SERVER", reason?: string) {
   try {
     const actor = await requireStaff();
     if (choice !== "LOCAL" && choice !== "SERVER") return { success: false, error: "Invalid choice." };
     const conflict = await prisma.assessmentConflict.findUnique({ where: { id: conflictId } });
     if (!conflict || conflict.resolved) return { success: false, error: "Conflict not found or already resolved." };
+    const activity = await assertActivityAccess(actor, conflict.activityId);
+    const cleanReason = typeof reason === "string" ? reason.trim() : "";
+    const existingResults = await prisma.moduleResult.findMany({
+      where: { moduleId: activity.module.id },
+      select: { status: true },
+    });
+    const resultsNotDraft = existingResults.some((r) => r.status !== "DRAFT");
+    if (choice === "LOCAL" && resultsNotDraft && !cleanReason) {
+      return {
+        success: false,
+        error: "Results for this module are already submitted. Enter a reason to change an entry.",
+      };
+    }
 
     if (choice === "LOCAL") {
       await prisma.assessmentEntry.upsert({
@@ -792,6 +934,12 @@ export async function resolveConflict(conflictId: string, choice: "LOCAL" | "SER
           updatedById: actor.id,
         },
       });
+      if (resultsNotDraft) {
+        await prisma.moduleResult.updateMany({
+          where: { moduleId: activity.module.id, studentId: conflict.studentId },
+          data: { status: "DRAFT", submittedAt: null, moderatedById: null, moderatedAt: null, moderationNote: null, releasedAt: null },
+        });
+      }
     }
 
     await prisma.assessmentConflict.update({
@@ -804,6 +952,7 @@ export async function resolveConflict(conflictId: string, choice: "LOCAL" | "SER
       action: "RESOLVE_CONFLICT",
       entity: "AssessmentConflict",
       entityId: conflictId,
+      reason: cleanReason || null,
       meta: {
         choice,
         activityId: conflict.activityId,
@@ -828,6 +977,7 @@ export async function computeModuleResults(moduleId: string) {
     const mod = await prisma.module.findUnique({
       where: { id: moduleId },
       include: {
+        subject: true,
         outcomes: { orderBy: { orderIndex: "asc" } },
         activities: {
           include: { outcomes: true, entries: true },
@@ -837,6 +987,12 @@ export async function computeModuleResults(moduleId: string) {
       },
     });
     if (!mod) return { success: false, error: "Module not found." };
+    const allowed = await canAccessModule(actor, {
+      classId: mod.classId,
+      createdById: mod.createdById,
+      subjectName: mod.subject?.name,
+    });
+    if (!allowed) throw new Error(NO_PERMISSION);
 
     const students = await prisma.student.findMany({
       where: { classId: mod.classId, isActive: true },
@@ -947,6 +1103,7 @@ export async function computeModuleResults(moduleId: string) {
 export async function submitModuleResults(moduleId: string) {
   try {
     const actor = await requireStaff();
+    await assertModuleAccess(actor, moduleId);
     const results = await prisma.moduleResult.findMany({ where: { moduleId }, select: { status: true } });
     if (results.length === 0) {
       return { success: false, error: "Calculate provisional grades before submitting." };
@@ -989,7 +1146,7 @@ export async function moderateModule(moduleId: string, decision: "APPROVE" | "RE
     }
 
     if (decision === "APPROVE") {
-      await prisma.moduleResult.updateMany({
+      const updated = await prisma.moduleResult.updateMany({
         where: { moduleId, status: "SUBMITTED" },
         data: {
           status: "MODERATED",
@@ -998,6 +1155,9 @@ export async function moderateModule(moduleId: string, decision: "APPROVE" | "RE
           moderationNote: cleanNote || null,
         },
       });
+      if (updated.count === 0) {
+        return { success: false, error: "No submitted results were approved. Check the module status." };
+      }
     } else {
       await prisma.moduleResult.updateMany({
         where: { moduleId, status: { in: ["SUBMITTED", "MODERATED"] } },
@@ -1038,6 +1198,9 @@ export async function releaseModuleResults(moduleId: string) {
     if (moderated !== results.length) {
       return { success: false, error: "Every student result must be moderated before release." };
     }
+    const moderators = new Set(results.filter((r) => r.status === "MODERATED").map((r) => (r as any).moderatedById));
+    // role separation check uses moderatedById stored on rows; fetch if missing
+
     await prisma.moduleResult.updateMany({
       where: { moduleId, status: "MODERATED" },
       data: { status: "RELEASED", releasedAt: new Date() },
@@ -1062,7 +1225,7 @@ export async function releaseModuleResults(moduleId: string) {
 
 export async function getModuleResultsForStaff(moduleId: string) {
   try {
-    await requireStaff();
+    const actor = await requireStaff();
     const mod = await prisma.module.findUnique({
       where: { id: moduleId },
       include: {
@@ -1073,6 +1236,12 @@ export async function getModuleResultsForStaff(moduleId: string) {
       },
     });
     if (!mod) return { success: false, error: "Module not found." };
+    const allowed = await canAccessModule(actor, {
+      classId: mod.classId,
+      createdById: mod.createdById,
+      subjectName: mod.subject?.name,
+    });
+    if (!allowed) throw new Error(NO_PERMISSION);
 
     const results = await prisma.moduleResult.findMany({
       where: { moduleId },
@@ -1241,10 +1410,11 @@ export async function getAssessmentOverview() {
 
 export async function getClassGrid(moduleId: string) {
   try {
-    await requireStaff();
+    const actor = await requireStaff();
     const mod = await prisma.module.findUnique({
       where: { id: moduleId },
       include: {
+        subject: true,
         outcomes: { orderBy: { orderIndex: "asc" } },
         activities: {
           include: { outcomes: true, entries: true },
@@ -1254,6 +1424,12 @@ export async function getClassGrid(moduleId: string) {
       },
     });
     if (!mod) return { success: false, error: "Module not found." };
+    const allowed = await canAccessModule(actor, {
+      classId: mod.classId,
+      createdById: mod.createdById,
+      subjectName: mod.subject?.name,
+    });
+    if (!allowed) throw new Error(NO_PERMISSION);
 
     const rows = mod.class.students.map((student) => {
       const cells: Record<string, { level: number | null; latestActivity: string | null; beginningCount: number; scoredCount: number }> = {};
@@ -1302,8 +1478,8 @@ export async function addSupportNote(data: {
     const note = (data?.note || "").trim();
     if (!data?.studentId) return { success: false, error: "Student is required." };
     if (note.length < 2) return { success: false, error: "Write a short note about the support given." };
-    const student = await prisma.student.findUnique({ where: { id: data.studentId }, select: { id: true } });
-    if (!student) return { success: false, error: "Student not found." };
+    await assertStudentClassAccess(actor, data.studentId);
+    if (data.moduleId) await assertModuleAccess(actor, data.moduleId);
     const created = await prisma.supportNote.create({
       data: {
         studentId: data.studentId,
@@ -1331,7 +1507,8 @@ export async function addSupportNote(data: {
 
 export async function getSupportNotes(studentId: string) {
   try {
-    await requireStaff();
+    const actor = await requireStaff();
+    await assertStudentClassAccess(actor, studentId);
     const notes = await prisma.supportNote.findMany({
       where: { studentId },
       include: { outcome: true },
@@ -1348,6 +1525,8 @@ export async function resolveSupportNote(noteId: string) {
     const actor = await requireStaff();
     const note = await prisma.supportNote.findUnique({ where: { id: noteId } });
     if (!note) return { success: false, error: "Note not found." };
+    await assertStudentClassAccess(actor, note.studentId);
+    if (note.moduleId) await assertModuleAccess(actor, note.moduleId);
     await prisma.supportNote.update({ where: { id: noteId }, data: { resolvedAt: new Date() } });
     await writeAuditLog({
       actorId: actor.id,

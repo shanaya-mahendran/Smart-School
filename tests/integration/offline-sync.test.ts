@@ -20,8 +20,8 @@ describe("offline scoring sync, idempotency and conflicts", () => {
   });
 
   async function setup(label: string) {
-    const { cls, students } = await createClassFixture(label, ["Offline Student One", "Offline Student Two"]);
-    const { mod, activities } = await createModuleFixture({
+    const { cls, students } = await createClassFixture(label, ["Offline Student One", "Offline Student Two"], { classTeacherId: null });
+    const { mod, activities, subjectId } = await createModuleFixture({
       classId: cls.id,
       title: `Offline Module ${label}`,
       outcomes: [{ code: "LO1", description: "Offline test outcome" }],
@@ -29,6 +29,17 @@ describe("offline scoring sync, idempotency and conflicts", () => {
         { title: "Formative Offline", type: "FORMATIVE", outcomeIndexes: [0] },
         { title: "Summative Offline", type: "SUMMATIVE", maxScore: 100 },
       ],
+    });
+    const subject = await prisma.subject.findUnique({ where: { id: subjectId } });
+    await prisma.timetable.create({
+      data: {
+        classId: cls.id,
+        dayOfWeek: "MONDAY",
+        startTime: "08:00",
+        endTime: "09:00",
+        subjectName: subject!.name,
+        teacherId: IDS.staffTeacherA,
+      },
     });
     return { cls, students, mod, activities };
   }
@@ -275,16 +286,19 @@ describe("offline scoring sync, idempotency and conflicts", () => {
       });
       expect(resultBefore?.status).toBe("SUBMITTED");
 
-      const res = await syncOfflineEntries([
-        {
-          clientId: `post-submit-${uniqueSuffix()}`,
-          activityId: form.id,
-          studentId: s1.id,
-          status: "SCORED",
-          level: 4,
-          comment: "Changed via offline after submit",
-        },
-      ]);
+      const res = await syncOfflineEntries(
+        [
+          {
+            clientId: `post-submit-${uniqueSuffix()}`,
+            activityId: form.id,
+            studentId: s1.id,
+            status: "SCORED",
+            level: 4,
+            comment: "Changed via offline after submit",
+          },
+        ],
+        "Offline correction after submit"
+      );
       expect(res.success).toBe(true);
       const resultAfter = await prisma.moduleResult.findUnique({
         where: { moduleId_studentId: { moduleId: mod.id, studentId: s1.id } },
@@ -323,7 +337,7 @@ describe("offline scoring sync, idempotency and conflicts", () => {
           serverComment: null,
         },
       });
-      const res = await resolveConflict(conflict.id, "LOCAL");
+      const res = await resolveConflict(conflict.id, "LOCAL", "Conflict correction after submit");
       expect(res.success).toBe(true);
       const resultAfter = await prisma.moduleResult.findUnique({
         where: { moduleId_studentId: { moduleId: mod.id, studentId: s1.id } },

@@ -4,9 +4,18 @@ import { prisma } from "@/lib/prisma";
 import { bulkGradeEntrySchema } from "@/lib/validations";
 import { calculateGradeAndGPA } from "@/lib/utils";
 import { revalidatePath } from "next/cache";
+import {
+  NO_PERMISSION,
+  canAccessExam,
+  canAccessStudent,
+  fail,
+  requireActor,
+  requireStaff,
+} from "@/lib/authz";
 
 export async function bulkSaveGrades(examId: string, grades: Array<{ studentId: string; marksObtained: number; remarks?: string }>) {
   try {
+    const actor = await requireStaff();
     const validated = bulkGradeEntrySchema.parse({ examId, grades });
 
     const exam = await prisma.exam.findUnique({
@@ -16,6 +25,13 @@ export async function bulkSaveGrades(examId: string, grades: Array<{ studentId: 
     if (!exam) {
       return { success: false, error: "Exam not found." };
     }
+
+    const allowed = await canAccessExam(actor, {
+      classId: exam.classId,
+      subject: exam.subject,
+      createdById: exam.createdById,
+    });
+    if (!allowed) throw new Error(NO_PERMISSION);
 
     const upsertPromises = validated.grades.map((g) => {
       const { grade } = calculateGradeAndGPA(g.marksObtained, exam.maxMarks);
@@ -52,12 +68,13 @@ export async function bulkSaveGrades(examId: string, grades: Array<{ studentId: 
       message: `Successfully saved marks for ${validated.grades.length} student(s).`,
     };
   } catch (error: any) {
-    return { success: false, error: error.message || "Failed to save grades." };
+    return fail(error);
   }
 }
 
 export async function getReportCardData(studentId: string) {
   try {
+    const actor = await requireActor();
     const student = await prisma.student.findUnique({
       where: { id: studentId },
       include: {
@@ -68,9 +85,7 @@ export async function getReportCardData(studentId: string) {
           },
         },
         grades: {
-          include: {
-            exam: true,
-          },
+          include: { exam: true },
         },
         attendances: true,
       },
@@ -80,7 +95,9 @@ export async function getReportCardData(studentId: string) {
       return { success: false, error: "Student not found." };
     }
 
-    // Compute Overall Cumulative GPA
+    const allowed = await canAccessStudent(actor, studentId);
+    if (!allowed) throw new Error(NO_PERMISSION);
+
     let totalGPA = 0;
     let count = 0;
 
@@ -96,7 +113,6 @@ export async function getReportCardData(studentId: string) {
 
     const cumulativeGPA = count > 0 ? (totalGPA / count).toFixed(2) : "0.00";
 
-    // Compute Attendance Summary
     const totalDays = student.attendances.length;
     const presentDays = student.attendances.filter((a: any) => a.status === "PRESENT").length;
     const attendancePercentage = totalDays > 0 ? ((presentDays / totalDays) * 100).toFixed(1) : "100.0";
@@ -113,6 +129,6 @@ export async function getReportCardData(studentId: string) {
       },
     };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    return fail(error);
   }
 }

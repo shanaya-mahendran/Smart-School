@@ -180,11 +180,13 @@ export default function ScoreActivityPage() {
   }, [activityId, loadRoster, loadConflicts, refreshPending]);
 
   useEffect(() => {
-    if (online && pending > 0 && !syncing) {
+    if (!online || pending === 0 || syncing) return;
+    const timer = setTimeout(() => {
       handleSync();
-    }
+    }, 1500);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [online]);
+  }, [online, pending]);
 
   const handleSave = async () => {
     const payload = buildPayload();

@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Users, UserCheck, DollarSign, AlertCircle, ArrowUpRight, Plus, FileText, Sparkles, Loader2 } from "lucide-react";
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell } from "recharts";
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell, Legend } from "recharts";
 import Link from "next/link";
 import { getDashboardAnalytics } from "@/actions/analytics";
 import { formatCurrency } from "@/lib/utils";
@@ -44,7 +44,7 @@ export default function AdminDashboardPage() {
             Welcome, Principal Admin! <Sparkles className="w-5 h-5 text-indigo-400" />
           </h1>
           <p className="text-xs text-slate-300 mt-1">
-            Institutional operational status calculated live from Supabase PostgreSQL database.
+            {new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} · Term 1, 2026-2027
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -102,27 +102,31 @@ export default function AdminDashboardPage() {
         <div className="lg:col-span-2 bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-xl">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h3 className="text-base font-bold text-white">Live Fee Collection vs. Target</h3>
-              <p className="text-xs text-slate-400">Monthly financial revenue from database payments</p>
+              <h3 className="text-base font-bold text-white">Fee Collection by Payment Month</h3>
+              <p className="text-xs text-slate-400">Real payments grouped by payment date</p>
             </div>
             <span className="text-xs font-mono font-bold text-indigo-400 bg-indigo-950/60 px-3 py-1 rounded-full border border-indigo-800/50">
               Live Database Feed
             </span>
           </div>
           <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data?.revenueData || []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                <XAxis dataKey="month" stroke="#64748b" fontSize={12} />
-                <YAxis stroke="#64748b" fontSize={12} />
-                <Tooltip
-                  contentStyle={{ backgroundColor: "#0f172a", borderColor: "#334155", borderRadius: "0.5rem" }}
-                  itemStyle={{ color: "#f8fafc" }}
-                />
-                <Bar dataKey="collected" fill="#6366f1" radius={[6, 6, 0, 0]} name="Collected ($)" />
-                <Bar dataKey="target" fill="#334155" radius={[6, 6, 0, 0]} name="Target ($)" />
-              </BarChart>
-            </ResponsiveContainer>
+            {(data?.revenueData || []).length === 0 ? (
+              <div className="flex items-center justify-center h-full text-slate-400 text-sm">No payment data yet.</div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data?.revenueData || []}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                  <XAxis dataKey="month" stroke="#64748b" fontSize={12} />
+                  <YAxis stroke="#64748b" fontSize={12} />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: "#0f172a", borderColor: "#334155", borderRadius: "0.5rem" }}
+                    itemStyle={{ color: "#f8fafc" }}
+                  />
+                  <Legend />
+                  <Bar dataKey="collected" fill="#6366f1" radius={[6, 6, 0, 0]} name="Collected (LKR)" />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
 

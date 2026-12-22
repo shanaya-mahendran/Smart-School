@@ -18,7 +18,8 @@ export interface SessionPayload {
 
 function getSecret(): string {
   const secret = process.env.AUTH_SECRET;
-  if (secret && secret.length >= 16) return secret;
+  const minLength = process.env.NODE_ENV === "production" ? 32 : 16;
+  if (secret && secret.length >= minLength) return secret;
   if (process.env.NODE_ENV === "production") {
     throw new Error("AUTH_SECRET is missing or too short. Set a random value of 32+ characters.");
   }

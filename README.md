@@ -220,15 +220,7 @@ NEXT_PUBLIC_APP_URL="http://localhost:3000"
 
 ## Default Seed Credentials
 
-After running `npm run db:seed`, you can log in using these default credentials:
-
-| Role | Email | Password | Assigned Details |
-| :--- | :--- | :--- | :--- |
-| **Admin** | `admin@ssms.edu` | `Admin123!` | System Principal / Administrator |
-| **Teacher** | `alan.turing@ssms.edu` | `Teacher123!` | Mathematics & Computer Science Faculty |
-| **Teacher** | `richard.feynman@ssms.edu` | `Teacher123!` | Physics & Chemistry Faculty |
-| **Student** | `alice.johnson@ssms.edu` | `Student123!` | Grade 10-A Student |
-| **Parent** | `robert.johnson@ssms.edu` | `Parent123!` | Guardian linked to Alice Johnson |
+Seed passwords are not hardcoded. Set `SEED_ADMIN_PASSWORD`, `SEED_TEACHER_PASSWORD`, `SEED_STUDENT_PASSWORD`, and `SEED_PARENT_PASSWORD` before running `npm run db:seed`. The seed no longer creates accounts with well-known default passwords.
 
 ---
 

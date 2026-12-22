@@ -4,28 +4,20 @@ import React, { useState, useEffect } from "react";
 import { DollarSign, Loader2, CheckCircle2 } from "lucide-react";
 import { getLoggedInUserProfile } from "@/actions/auth";
 import { getStudentInvoices } from "@/actions/fees";
-import { getStudents } from "@/actions/students";
 import { formatCurrency } from "@/lib/utils";
 
 export default function ParentInvoicesPage() {
   const [invoices, setInvoices] = useState<any[]>([]);
+  const [noChild, setNoChild] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     getLoggedInUserProfile().then(async (user) => {
-      let targetChildId = "";
       if (user && user.role === "PARENT" && user.parentChildren?.length > 0) {
-        targetChildId = user.parentChildren[0].student.id;
-      } else {
-        const res = await getStudents();
-        if (res.success && (res.data as any).length > 0) {
-          targetChildId = (res.data as any)[0].id;
-        }
-      }
-
-      if (targetChildId) {
-        const invRes = await getStudentInvoices(targetChildId);
+        const invRes = await getStudentInvoices(user.parentChildren[0].student.id);
         if (invRes.success) setInvoices(invRes.data as any);
+      } else {
+        setNoChild(true);
       }
       setLoading(false);
     });
@@ -47,6 +39,8 @@ export default function ParentInvoicesPage() {
           <div className="flex items-center justify-center py-16 text-slate-400">
             <Loader2 className="w-6 h-6 animate-spin mr-2 text-purple-400" /> Loading fee invoices...
           </div>
+        ) : noChild ? (
+          <div className="text-center py-16 text-slate-400">No child is linked to this parent account yet. Please contact the school office.</div>
         ) : invoices.length === 0 ? (
           <div className="text-center py-16 text-slate-400">No invoices generated for your child yet.</div>
         ) : (
