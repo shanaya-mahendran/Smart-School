@@ -29,9 +29,9 @@ export default function RootLayout({
           toastOptions={{
             duration: 4000,
             style: {
-              background: "#0F172A",
-              color: "#F8FAFC",
-              border: "1px solid #1E293B",
+              background: "var(--toast-bg)",
+              color: "var(--toast-color)",
+              border: "1px solid var(--toast-border)",
               borderRadius: "0.75rem",
             },
           }}

@@ -12,21 +12,29 @@ interface HeaderProps {
 export function Header({ userRole = "ADMIN", userName = "Principal Admin", onMenuClick }: HeaderProps) {
   const [theme, setTheme] = useState<"light" | "dark" | "system">("system");
 
-  useEffect(() => {
-    const saved = (localStorage.getItem("theme") as "light" | "dark" | "system") || "system";
-    setTheme(saved);
-  }, []);
-
   const applyTheme = (next: "light" | "dark" | "system") => {
     const root = document.documentElement;
     root.classList.remove("light", "dark");
-    if (next === "system") {
-      const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-      root.classList.add(dark ? "dark" : "light");
-    } else {
-      root.classList.add(next);
-    }
+    const resolved = next === "system"
+      ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+      : next;
+    root.classList.add(resolved);
+    root.style.colorScheme = resolved;
   };
+
+  useEffect(() => {
+    const saved = (localStorage.getItem("theme") as "light" | "dark" | "system") || "system";
+    setTheme(saved);
+    applyTheme(saved);
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => {
+      if ((localStorage.getItem("theme") as "light" | "dark" | "system") === "system" || !localStorage.getItem("theme")) {
+        applyTheme("system");
+      }
+    };
+    media.addEventListener?.("change", onChange);
+    return () => media.removeEventListener?.("change", onChange);
+  }, []);
 
   const changeTheme = (next: "light" | "dark" | "system") => {
     setTheme(next);
@@ -64,6 +72,8 @@ export function Header({ userRole = "ADMIN", userName = "Principal Admin", onMen
             onClick={() => changeTheme("light")}
             className={`p-1.5 rounded-lg transition-colors ${theme === "light" ? "bg-indigo-600 text-white" : "text-slate-400 hover:text-slate-200"}`}
             aria-label="Light theme"
+            aria-pressed={theme === "light"}
+            title="Light theme"
           >
             <Sun className="w-3.5 h-3.5" />
           </button>
@@ -72,6 +82,8 @@ export function Header({ userRole = "ADMIN", userName = "Principal Admin", onMen
             onClick={() => changeTheme("dark")}
             className={`p-1.5 rounded-lg transition-colors ${theme === "dark" ? "bg-indigo-600 text-white" : "text-slate-400 hover:text-slate-200"}`}
             aria-label="Dark theme"
+            aria-pressed={theme === "dark"}
+            title="Dark theme"
           >
             <Moon className="w-3.5 h-3.5" />
           </button>
@@ -80,6 +92,8 @@ export function Header({ userRole = "ADMIN", userName = "Principal Admin", onMen
             onClick={() => changeTheme("system")}
             className={`p-1.5 rounded-lg transition-colors ${theme === "system" ? "bg-indigo-600 text-white" : "text-slate-400 hover:text-slate-200"}`}
             aria-label="System theme"
+            aria-pressed={theme === "system"}
+            title="System theme"
           >
             <Monitor className="w-3.5 h-3.5" />
           </button>

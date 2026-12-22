@@ -114,3 +114,141 @@ select option {
   color: #4F46E5 !important;
 }
 
+
+/* Theme variables used by the toast container */
+:root {
+  --toast-bg: #0F172A;
+  --toast-color: #F8FAFC;
+  --toast-border: #1E293B;
+}
+.light {
+  --toast-bg: #FFFFFF;
+  --toast-color: #0F172A;
+  --toast-border: #E2E8F0;
+  color-scheme: light;
+}
+.dark {
+  color-scheme: dark;
+}
+
+/* Broad light-theme overrides for the dark utility classes used across pages */
+.light select option {
+  background-color: #FFFFFF !important;
+  color: #0F172A !important;
+}
+.light [class*="bg-slate-950"] {
+  background-color: #F8FAFC !important;
+}
+.light [class*="bg-slate-900"] {
+  background-color: #FFFFFF !important;
+}
+.light [class*="bg-slate-800"] {
+  background-color: #E2E8F0 !important;
+}
+.light [class*="bg-slate-700"] {
+  background-color: #CBD5E1 !important;
+}
+.light [class*="text-slate-100"],
+.light [class*="text-slate-200"],
+.light [class*="text-white"] {
+  color: #0F172A !important;
+}
+.light [class*="text-slate-300"] {
+  color: #334155 !important;
+}
+.light [class*="text-slate-400"],
+.light [class*="text-slate-500"],
+.light [class*="text-slate-600"] {
+  color: #475569 !important;
+}
+.light [class*="text-slate-700"] {
+  color: #334155 !important;
+}
+.light [class*="border-slate-800"],
+.light [class*="border-slate-700"] {
+  border-color: #E2E8F0 !important;
+}
+.light [class*="divide-slate-800"] > :not([hidden]) ~ :not([hidden]) {
+  border-color: #E2E8F0 !important;
+}
+
+/* Light backgrounds for dark tinted panels */
+.light [class*="bg-indigo-950"] { background-color: #EEF2FF !important; }
+.light [class*="bg-emerald-950"] { background-color: #ECFDF5 !important; }
+.light [class*="bg-amber-950"] { background-color: #FFFBEB !important; }
+.light [class*="bg-rose-950"] { background-color: #FFF1F2 !important; }
+.light [class*="bg-red-950"] { background-color: #FEF2F2 !important; }
+.light [class*="bg-purple-950"] { background-color: #F5F3FF !important; }
+.light [class*="bg-cyan-950"] { background-color: #ECFEFF !important; }
+.light [class*="bg-blue-950"] { background-color: #EFF6FF !important; }
+
+/* Readable colored text on light surfaces */
+.light [class*="text-indigo-300"],
+.light [class*="text-indigo-400"] { color: #3730A3 !important; }
+.light [class*="text-emerald-300"],
+.light [class*="text-emerald-400"] { color: #047857 !important; }
+.light [class*="text-amber-300"],
+.light [class*="text-amber-400"] { color: #B45309 !important; }
+.light [class*="text-rose-300"],
+.light [class*="text-rose-400"] { color: #BE123C !important; }
+.light [class*="text-red-300"],
+.light [class*="text-red-400"] { color: #B91C1C !important; }
+.light [class*="text-purple-300"],
+.light [class*="text-purple-400"] { color: #6D28D9 !important; }
+.light [class*="text-cyan-300"],
+.light [class*="text-cyan-400"] { color: #0E7490 !important; }
+.light [class*="text-sky-300"],
+.light [class*="text-sky-400"] { color: #0369A1 !important; }
+
+/* Saturated buttons keep white text in both themes */
+.light [class*="bg-indigo-600"],
+.light [class*="bg-indigo-600"] *,
+.light [class*="bg-indigo-500"] *,
+.light [class*="bg-emerald-600"],
+.light [class*="bg-emerald-600"] *,
+.light [class*="bg-emerald-700"],
+.light [class*="bg-emerald-700"] *,
+.light [class*="bg-amber-600"],
+.light [class*="bg-amber-600"] *,
+.light [class*="bg-rose-600"],
+.light [class*="bg-rose-600"] *,
+.light [class*="bg-red-600"],
+.light [class*="bg-red-600"] *,
+.light [class*="bg-sky-600"],
+.light [class*="bg-sky-600"] *,
+.light [class*="bg-purple-600"],
+.light [class*="bg-purple-600"] * {
+  color: #FFFFFF !important;
+}
+
+/* Light gradient stops */
+.light [class*="from-slate-900"] {
+  --tw-gradient-from: #FFFFFF var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgb(255 255 255 / 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+.light [class*="via-slate-900"] {
+  --tw-gradient-to: rgb(255 255 255 / 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), #FFFFFF var(--tw-gradient-via-position), var(--tw-gradient-to) !important;
+}
+.light [class*="to-slate-900"] {
+  --tw-gradient-to: #FFFFFF var(--tw-gradient-to-position) !important;
+}
+.light [class*="from-emerald-950"],
+.light [class*="from-indigo-950"],
+.light [class*="from-purple-950"] {
+  --tw-gradient-from: #EEF2FF var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgb(238 242 255 / 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+.light [class*="via-indigo-950"],
+.light [class*="via-purple-950"],
+.light [class*="via-emerald-950"] {
+  --tw-gradient-to: rgb(238 242 255 / 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), #EEF2FF var(--tw-gradient-via-position), var(--tw-gradient-to) !important;
+}
+.light [class*="to-indigo-950"],
+.light [class*="to-purple-950"],
+.light [class*="to-emerald-950"] {
+  --tw-gradient-to: #EEF2FF var(--tw-gradient-to-position) !important;
+}
