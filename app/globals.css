@@ -40,20 +40,36 @@ body {
   @apply bg-slate-950 text-slate-100 antialiased font-sans min-h-screen selection:bg-indigo-600 selection:text-white;
 }
 
-/* Custom Scrollbar */
+/* Scrollbars: thin, transparent track, theme-aware thumb */
+html {
+  scrollbar-width: thin;
+}
+.light {
+  scrollbar-color: #94A3B8 transparent;
+}
+.dark {
+  scrollbar-color: #475569 transparent;
+}
+
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #090d16;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
-  border-radius: 4px;
+  background: #475569;
+  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #64748B;
+}
+.light ::-webkit-scrollbar-thumb {
+  background: #94A3B8;
+}
+.light ::-webkit-scrollbar-thumb:hover {
+  background: #64748B;
 }
 
 /* Form Select & Option Cross-Browser Styling */

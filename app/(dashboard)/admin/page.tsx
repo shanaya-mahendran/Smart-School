@@ -38,12 +38,12 @@ export default function AdminDashboardPage() {
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-indigo-900/60 via-slate-900 to-purple-900/60 p-6 rounded-2xl border border-indigo-500/20 shadow-xl">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-indigo-50 dark:bg-gradient-to-r dark:from-indigo-950/40 dark:via-slate-900 dark:to-purple-950/40 p-6 rounded-2xl border border-indigo-200 dark:border-indigo-800/40 shadow-sm dark:shadow-xl">
         <div>
-          <h1 className="text-2xl font-extrabold text-white tracking-tight flex items-center gap-2">
-            Welcome, Principal Admin! <Sparkles className="w-5 h-5 text-indigo-400" />
+          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+            Welcome, Principal Admin! <Sparkles className="w-5 h-5 text-indigo-500 dark:text-indigo-400" />
           </h1>
-          <p className="text-xs text-slate-300 mt-1">
+          <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
             {new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} · Term 1, 2026-2027
           </p>
         </div>
@@ -56,7 +56,7 @@ export default function AdminDashboardPage() {
           </Link>
           <Link
             href="/admin/report-cards"
-            className="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold px-4 py-2.5 rounded-xl border border-slate-700 flex items-center gap-2 transition-colors"
+            className="bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold px-4 py-2.5 rounded-xl border border-indigo-200 dark:border-slate-700 flex items-center gap-2 transition-colors"
           >
             <FileText className="w-4 h-4" /> Report Cards
           </Link>

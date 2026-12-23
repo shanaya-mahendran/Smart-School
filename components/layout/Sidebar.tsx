@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -35,7 +35,15 @@ type NavGroup = { label: string; items: NavItem[] };
 export function Sidebar({ role = "ADMIN", onNavigate }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const navRef = useRef<HTMLElement>(null);
   const [signingOut, setSigningOut] = useState(false);
+
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const active = nav.querySelector('[aria-current="location"], [aria-current="page"]');
+    if (active) active.scrollIntoView({ block: "nearest" });
+  }, [pathname]);
 
   const handleSignOut = async () => {
     setSigningOut(true);
@@ -139,8 +147,8 @@ export function Sidebar({ role = "ADMIN", onNavigate }: SidebarProps) {
       : adminGroups;
 
   return (
-    <aside className="h-full w-64 bg-slate-900/95 border-r border-slate-800 flex flex-col justify-between p-4 shrink-0 shadow-xl overflow-y-auto">
-      <div>
+    <aside className="h-full w-64 bg-slate-900/95 border-r border-slate-800 flex flex-col p-4 shrink-0 shadow-xl overflow-hidden">
+      <div className="shrink-0">
         {/* Brand Logo */}
         <div className="flex items-center gap-3 px-3 py-4 mb-6 border-b border-slate-800">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
@@ -155,9 +163,10 @@ export function Sidebar({ role = "ADMIN", onNavigate }: SidebarProps) {
             </span>
           </div>
         </div>
+      </div>
 
-        {/* Navigation Items */}
-        <nav className="space-y-4">
+      {/* Navigation Items */}
+      <nav ref={navRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
           {groups.map((group) => (
             <div key={group.label}>
               <p className="px-3.5 mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
@@ -176,7 +185,7 @@ export function Sidebar({ role = "ADMIN", onNavigate }: SidebarProps) {
                       className={`relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                         isActive
                           ? "text-white bg-indigo-600/90 shadow-md shadow-indigo-600/20"
-                          : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
+                          : "text-slate-400 hover:text-slate-200 hover:bg-black/5 dark:hover:bg-white/5"
                       }`}
                     >
                       {isActive && (
@@ -195,10 +204,9 @@ export function Sidebar({ role = "ADMIN", onNavigate }: SidebarProps) {
             </div>
           ))}
         </nav>
-      </div>
 
       {/* Footer / User Profile summary */}
-      <div className="pt-4 border-t border-slate-800">
+      <div className="shrink-0 pt-4 border-t border-slate-800">
         <button
           type="button"
           onClick={handleSignOut}
