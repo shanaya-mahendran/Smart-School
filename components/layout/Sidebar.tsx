@@ -139,7 +139,7 @@ export function Sidebar({ role = "ADMIN", onNavigate }: SidebarProps) {
       : adminGroups;
 
   return (
-    <aside className="w-64 bg-slate-900/95 border-r border-slate-800 flex flex-col justify-between p-4 shrink-0 shadow-xl overflow-y-auto">
+    <aside className="h-full w-64 bg-slate-900/95 border-r border-slate-800 flex flex-col justify-between p-4 shrink-0 shadow-xl overflow-y-auto">
       <div>
         {/* Brand Logo */}
         <div className="flex items-center gap-3 px-3 py-4 mb-6 border-b border-slate-800">
