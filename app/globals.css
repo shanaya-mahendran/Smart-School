@@ -252,3 +252,61 @@ select option {
 .light [class*="to-emerald-950"] {
   --tw-gradient-to: #EEF2FF var(--tw-gradient-to-position) !important;
 }
+
+/* Landing page text styles. Each style uses a step from the Tailwind type scale. */
+.landing-root .heading-1 { @apply text-5xl font-semibold sm:text-6xl; }
+.landing-root .heading-2 { @apply text-4xl font-semibold sm:text-5xl; }
+.landing-root .heading-3 { @apply text-3xl font-semibold sm:text-4xl; }
+.landing-root .heading-4 { @apply text-2xl font-semibold sm:text-3xl; }
+.landing-root .heading-5 { @apply text-xl font-semibold sm:text-2xl; }
+.landing-root .heading-6 { @apply text-lg font-semibold sm:text-xl; }
+.landing-root .title-2 { @apply text-lg font-medium; }
+.landing-root .title-3 { @apply text-base font-medium; }
+.landing-root .title-4 { @apply text-sm font-medium; }
+.landing-root .title-5 { @apply text-xs font-medium; }
+.landing-root .body-1 { @apply text-base font-semibold; }
+.landing-root .body-2 { @apply text-base font-medium; }
+.landing-root .body-3 { @apply text-base font-normal; }
+.landing-root .body-4 { @apply text-sm font-semibold; }
+.landing-root .body-5 { @apply text-sm font-medium; }
+.landing-root .body-6 { @apply text-sm font-normal; }
+.landing-root .button-md { @apply text-base font-semibold; }
+.landing-root .button-sm { @apply text-sm font-semibold; }
+.landing-root .caption-1 { @apply text-sm font-medium; }
+.landing-root .caption-2 { @apply text-sm font-normal; }
+.landing-root .caption-3 { @apply text-xs font-semibold; }
+.landing-root .caption-4 { @apply text-xs font-medium; }
+.landing-root .caption-5 { @apply text-xs font-normal; }
+
+.landing-root h1,
+.landing-root h2,
+.landing-root h3,
+.landing-root h4 {
+  text-wrap: balance;
+}
+
+.landing-root p,
+.landing-root li {
+  text-wrap: pretty;
+}
+
+.landing-root a,
+.landing-root button {
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tagline-word {
+  opacity: 0.3;
+  transition: opacity 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tagline-word[data-active="true"] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tagline-word {
+    opacity: 1;
+    transition: none;
+  }
+}

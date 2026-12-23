@@ -116,6 +116,19 @@ export default function AdminTimetablePage() {
   };
 
   const week = setup?.weeks?.[0];
+  const reqSingles = reqForm.periodsPerWeek - reqForm.doublePeriods * 2;
+  const reqInvalidDoubles = reqForm.periodsPerWeek < reqForm.doublePeriods * 2;
+  const labelCls = "block text-[11px] font-semibold text-slate-300 mb-1";
+  const helpCls = "mt-1 text-[10px] leading-snug text-slate-400";
+
+  const selectWorkloadTeacher = (teacherId: string) => {
+    const saved = setup.workloads?.find((w: any) => w.teacherId === teacherId);
+    setWorkForm({
+      teacherId,
+      maxPeriodsPerWeek: saved?.maxPeriodsPerWeek ?? 30,
+      maxConsecutivePeriods: saved?.maxConsecutivePeriods ?? 4,
+    });
+  };
 
   if (loading) {
     return (
@@ -175,52 +188,132 @@ export default function AdminTimetablePage() {
           <div className="text-xs text-slate-400">{setup.rooms.map((r: any) => `${r.name} (${r.type})`).join(", ") || "No rooms yet."}</div>
         </div>
 
-        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3">
-          <h2 className="text-sm font-bold text-white">Subject requirement</h2>
-          <div className="grid grid-cols-2 gap-2">
-            <select value={reqForm.classId} onChange={(e) => setReqForm({ ...reqForm, classId: e.target.value })} className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-white">
-              {setup.classes.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-            <select value={reqForm.subjectId} onChange={(e) => setReqForm({ ...reqForm, subjectId: e.target.value })} className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-white">
-              {setup.subjects.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
-            <input type="number" min={1} value={reqForm.periodsPerWeek} onChange={(e) => setReqForm({ ...reqForm, periodsPerWeek: Number(e.target.value) })} placeholder="Periods" className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-white" />
-            <input type="number" min={0} value={reqForm.doublePeriods} onChange={(e) => setReqForm({ ...reqForm, doublePeriods: Number(e.target.value) })} placeholder="Doubles" className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-white" />
-            <select value={reqForm.requiredRoomType} onChange={(e) => setReqForm({ ...reqForm, requiredRoomType: e.target.value })} className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-white">
-              <option value="">Any room</option>
-              {["CLASSROOM", "LAB", "COMPUTER", "GROUND", "OTHER"].map((t) => <option key={t}>{t}</option>)}
-            </select>
-            <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={reqForm.preferredEarly} onChange={(e) => setReqForm({ ...reqForm, preferredEarly: e.target.checked })} /> Prefer early</label>
+        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-4">
+          <div>
+            <h2 className="text-sm font-bold text-white">Subject requirement</h2>
+            <p className="mt-1 text-xs text-slate-400">Set what this class must receive each week. Save one requirement for each class and subject. Assign the teacher in the next card.</p>
           </div>
-          <button type="button" disabled={busy} onClick={() => run(() => saveSubjectRequirement({ ...reqForm, requiredRoomType: (reqForm.requiredRoomType || null) as any }), "Requirement saved.")} className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs font-bold">Save requirement</button>
+          {setup.classes.length === 0 && (
+            <p className="rounded-lg border border-amber-800 bg-amber-950/40 p-2.5 text-[11px] text-amber-200">No classes found. Add a class before setting requirements.</p>
+          )}
+          {setup.subjects.length === 0 && (
+            <p className="rounded-lg border border-amber-800 bg-amber-950/40 p-2.5 text-[11px] text-amber-200">No subjects found. A subject must exist before you set a requirement.</p>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className={labelCls}>Class</label>
+              <select value={reqForm.classId} onChange={(e) => setReqForm({ ...reqForm, classId: e.target.value })} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-white">
+                <option value="">Select class</option>
+                {setup.classes.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className={labelCls}>Subject</label>
+              <select value={reqForm.subjectId} onChange={(e) => setReqForm({ ...reqForm, subjectId: e.target.value })} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-white">
+                <option value="">Select subject</option>
+                {setup.subjects.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className={labelCls}>Periods per week (total)</label>
+              <input type="number" min={1} value={reqForm.periodsPerWeek} onChange={(e) => setReqForm({ ...reqForm, periodsPerWeek: Number(e.target.value) })} placeholder="e.g. 5" className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-white" />
+              <p className={helpCls}>Count all periods for the week. This includes double periods.</p>
+            </div>
+            <div>
+              <label className={labelCls}>Double periods per week</label>
+              <input type="number" min={0} value={reqForm.doublePeriods} onChange={(e) => setReqForm({ ...reqForm, doublePeriods: Number(e.target.value) })} placeholder="e.g. 1" className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-white" />
+              <p className={helpCls}>Each double period uses 2 periods. Example: 5 total and 1 double = 1 double + 3 singles.</p>
+            </div>
+            <div>
+              <label className={labelCls}>Room requirement</label>
+              <select value={reqForm.requiredRoomType} onChange={(e) => setReqForm({ ...reqForm, requiredRoomType: e.target.value })} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-white">
+                <option value="">No specific room</option>
+                <option value="CLASSROOM">Classroom</option>
+                <option value="LAB">Science lab</option>
+                <option value="COMPUTER">Computer room</option>
+                <option value="GROUND">Ground or outdoor area</option>
+                <option value="OTHER">Other room type</option>
+              </select>
+              <p className={helpCls}>Pick the room type needed. "No specific room" does not reserve a room.</p>
+            </div>
+            <div className="flex items-start pt-5">
+              <label className="flex items-start gap-2 text-xs text-slate-300">
+                <input type="checkbox" className="mt-0.5" checked={reqForm.preferredEarly} onChange={(e) => setReqForm({ ...reqForm, preferredEarly: e.target.checked })} />
+                <span>
+                  <span className="font-semibold">Prefer early periods</span>
+                  <span className="block text-[10px] leading-snug text-slate-400">Soft preference only. The generator still follows all hard rules.</span>
+                </span>
+              </label>
+            </div>
+          </div>
+          <div className={`rounded-lg border p-2.5 text-[11px] ${reqInvalidDoubles ? "border-rose-800 bg-rose-950/40 text-rose-200" : "border-indigo-800/60 bg-indigo-950/30 text-indigo-200"}`}>
+            {reqInvalidDoubles
+              ? `Cannot save: ${reqForm.doublePeriods} double period(s) need ${reqForm.doublePeriods * 2} periods, but the total is ${reqForm.periodsPerWeek}. Increase the total or reduce the doubles.`
+              : `Weekly breakdown: ${reqForm.doublePeriods} double period(s) (${reqForm.doublePeriods * 2} periods) + ${Math.max(0, reqSingles)} single period(s) = ${reqForm.periodsPerWeek} period(s).`}
+          </div>
+          <button type="button" disabled={busy || !reqForm.classId || !reqForm.subjectId || reqForm.periodsPerWeek < 1 || reqInvalidDoubles} onClick={() => run(() => saveSubjectRequirement({ ...reqForm, requiredRoomType: (reqForm.requiredRoomType || null) as any }), "Requirement saved.")} className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs font-bold disabled:opacity-50">Save requirement</button>
         </div>
 
-        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3">
-          <h2 className="text-sm font-bold text-white">Teacher assignment and workload</h2>
-          <div className="grid grid-cols-3 gap-2">
-            <select value={assignForm.teacherId} onChange={(e) => setAssignForm({ ...assignForm, teacherId: e.target.value })} className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-white">
-              <option value="">Teacher</option>
-              {setup.staff.map((s: any) => <option key={s.id} value={s.id}>{s.user?.name}</option>)}
-            </select>
-            <select value={assignForm.classId} onChange={(e) => setAssignForm({ ...assignForm, classId: e.target.value })} className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-white">
-              <option value="">Class</option>
-              {setup.classes.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-            <select value={assignForm.subjectId} onChange={(e) => setAssignForm({ ...assignForm, subjectId: e.target.value })} className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-white">
-              <option value="">Subject</option>
-              {setup.subjects.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
+        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-4">
+          <div>
+            <h2 className="text-sm font-bold text-white">Teacher assignment and workload</h2>
+            <p className="mt-1 text-xs text-slate-400">First assign who teaches each class and subject. Then set the maximum workload for each teacher.</p>
           </div>
-          <button type="button" disabled={busy} onClick={() => run(() => saveTeacherAssignment(assignForm), "Teacher assigned.")} className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs font-bold">Assign teacher</button>
-          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800">
-            <select value={workForm.teacherId} onChange={(e) => setWorkForm({ ...workForm, teacherId: e.target.value })} className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-white">
-              <option value="">Teacher</option>
-              {setup.staff.map((s: any) => <option key={s.id} value={s.id}>{s.user?.name}</option>)}
-            </select>
-            <input type="number" value={workForm.maxPeriodsPerWeek} onChange={(e) => setWorkForm({ ...workForm, maxPeriodsPerWeek: Number(e.target.value) })} placeholder="Max/week" className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-white" />
-            <input type="number" value={workForm.maxConsecutivePeriods} onChange={(e) => setWorkForm({ ...workForm, maxConsecutivePeriods: Number(e.target.value) })} placeholder="Max run" className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-white" />
+
+          <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-950/40 p-3">
+            <h3 className="text-xs font-bold text-indigo-300">1. Assign a teacher</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className={labelCls}>Teacher</label>
+                <select value={assignForm.teacherId} onChange={(e) => setAssignForm({ ...assignForm, teacherId: e.target.value })} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-white">
+                  <option value="">Select teacher</option>
+                  {setup.staff.map((s: any) => <option key={s.id} value={s.id}>{s.user?.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>Class</label>
+                <select value={assignForm.classId} onChange={(e) => setAssignForm({ ...assignForm, classId: e.target.value })} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-white">
+                  <option value="">Select class</option>
+                  {setup.classes.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>Subject</label>
+                <select value={assignForm.subjectId} onChange={(e) => setAssignForm({ ...assignForm, subjectId: e.target.value })} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-white">
+                  <option value="">Select subject</option>
+                  {setup.subjects.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+              </div>
+            </div>
+            <p className={helpCls}>Every subject requirement needs a matching teacher assignment. If you skip this, the generator stops with "has no teacher assigned".</p>
+            <button type="button" disabled={busy || !assignForm.teacherId || !assignForm.classId || !assignForm.subjectId} onClick={() => run(() => saveTeacherAssignment(assignForm), "Teacher assigned.")} className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs font-bold disabled:opacity-50">Assign teacher</button>
           </div>
-          <button type="button" disabled={busy} onClick={() => run(() => saveTeacherWorkload(workForm), "Workload saved.")} className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs font-bold">Save workload</button>
+
+          <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-950/40 p-3">
+            <h3 className="text-xs font-bold text-emerald-300">2. Set teacher workload limits</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className={labelCls}>Teacher</label>
+                <select value={workForm.teacherId} onChange={(e) => selectWorkloadTeacher(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-white">
+                  <option value="">Select teacher</option>
+                  {setup.staff.map((s: any) => <option key={s.id} value={s.id}>{s.user?.name}</option>)}
+                </select>
+                <p className={helpCls}>Saved limits load when you choose a teacher. Otherwise 30 and 4 are suggested values.</p>
+              </div>
+              <div>
+                <label className={labelCls}>Maximum periods per week</label>
+                <input type="number" min={1} value={workForm.maxPeriodsPerWeek} onChange={(e) => setWorkForm({ ...workForm, maxPeriodsPerWeek: Number(e.target.value) })} placeholder="e.g. 25" className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-white" />
+                <p className={helpCls}>All classes combined. A double period counts as 2 periods.</p>
+              </div>
+              <div>
+                <label className={labelCls}>Maximum continuous periods per day</label>
+                <input type="number" min={1} value={workForm.maxConsecutivePeriods} onChange={(e) => setWorkForm({ ...workForm, maxConsecutivePeriods: Number(e.target.value) })} placeholder="e.g. 4" className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-white" />
+                <p className={helpCls}>Back-to-back periods on one day. A free period or break stops the count.</p>
+              </div>
+            </div>
+            <p className="rounded-lg border border-amber-800 bg-amber-950/40 p-2.5 text-[11px] text-amber-200">These limits apply only after you click Save workload. If a teacher has no saved workload, there is no limit.</p>
+            <button type="button" disabled={busy || !workForm.teacherId || workForm.maxPeriodsPerWeek < 1 || workForm.maxConsecutivePeriods < 1} onClick={() => run(() => saveTeacherWorkload(workForm), "Workload saved.")} className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs font-bold disabled:opacity-50">Save workload</button>
+          </div>
         </div>
 
         <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3">
