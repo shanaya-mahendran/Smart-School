@@ -11,7 +11,7 @@ export async function getInvoices(statusFilter?: string, classFilter?: string) {
     await requireAdmin();
     const invoices = await prisma.invoice.findMany({
       where: {
-        ...(statusFilter && statusFilter !== "all" ? { status: statusFilter as any } : {}),
+        ...(statusFilter && statusFilter.toUpperCase() !== "ALL" ? { status: statusFilter as any } : {}),
         ...(classFilter && classFilter !== "all"
           ? { student: { classId: classFilter } }
           : {}),
